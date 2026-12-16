@@ -23,7 +23,7 @@ The plugin does **not** call a server-side LLM, keep model keys, upload complete
 
 Requires DSH **0.3.0-rc.3** (`^0.3.0-rc.3`) and Node.js ≥ 22.19.
 
-**Plugins → Add plugin**, then choose the local repository folder (or `github:<owner>/dsh-asqie-proactive` once published). Restart only if DSH asks. Terminal alternative for a non-Desktop profile:
+**Plugins → Add plugin**, then choose the local repository folder or `github:naletko/dsh-asqie-proactive`. Restart only if DSH asks. Terminal alternative for a non-Desktop profile:
 
 ```sh
 dsh plugin --profile web add /absolute/path/to/dsh-asqie-proactive

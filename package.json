@@ -5,6 +5,13 @@
   "license": "MIT",
   "author": "Asqie",
   "homepage": "https://time.asqie.pro",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naletko/dsh-asqie-proactive.git"
+  },
+  "bugs": {
+    "url": "https://github.com/naletko/dsh-asqie-proactive/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "icon": "./icon.svg",
