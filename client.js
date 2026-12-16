@@ -66,9 +66,12 @@ window.__ModuleLoader__.load({
 				analyzing: 'Анализирую…',
 				checking: 'Проверяю…',
 				actionDone: 'Готово.',
+				checkDone: 'Сервер проверен, очередь команд получена.',
 				analysisResult: 'Анализ — сессий: {sessions}, записей: {entries}, идей: {proposals}.',
 				analysisEmpty: 'Свежих завершённых чатов для анализа нет.',
 				lastError: 'Последняя ошибка',
+				pollError: 'Ошибка связи с сервером',
+				analysisError: 'Ошибка анализа (локальная модель)',
 				pausedNotice: 'Автоматические опросы сервера и анализ приостановлены. Кнопки «Проверить сейчас» и «Анализировать сейчас» работают вручную.',
 				inactiveNotice: 'Доступ приостановлен или истёк. Локальные данные сохранены; плагин сам проверит доступ позже и продолжит работу, когда он снова активен.',
 				revokedNotice: 'Устройство отключено на сервере. Привяжите его заново новым кодом из PWA.',
@@ -141,9 +144,12 @@ window.__ModuleLoader__.load({
 				analyzing: 'Analyzing…',
 				checking: 'Checking…',
 				actionDone: 'Done.',
+				checkDone: 'Server checked, command queue received.',
 				analysisResult: 'Analysis — sessions: {sessions}, entries: {entries}, ideas: {proposals}.',
 				analysisEmpty: 'No fresh finished chats to analyze.',
 				lastError: 'Last error',
+				pollError: 'Server connection error',
+				analysisError: 'Analysis error (local model)',
 				pausedNotice: 'Automatic server polling and analysis are paused. Check now and Analyze now still run manually.',
 				inactiveNotice: 'Access is suspended or expired. Local data is kept; the plugin will probe access again and resume when it is active.',
 				revokedNotice: 'The device was revoked on the server. Pair it again with a new code from the PWA.',
@@ -384,8 +390,8 @@ window.__ModuleLoader__.load({
 					h('p', { className: 'asq-hint' },
 						`${dict.queue}: ${dict.outboxPending} ${outbox ? outbox.pending : 0}${outbox && outbox.failed ? ` · ${dict.outboxFailed} ${outbox.failed}` : ''} · ${dict.commandsActive}: ${commands ? commands.active : 0}`),
 					analysis && analysis.lastSummary && !analysis.lastSummary.empty ? h('p', { className: 'asq-hint' }, format(dict.analysisResult, { sessions: analysis.lastSummary.sessions ?? 0, entries: analysis.lastSummary.entries ?? 0, proposals: analysis.lastSummary.proposals ?? 0 })) : null,
-					poll && poll.lastError ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${poll.lastError}`) : null,
-					analysis && analysis.lastError ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${analysis.lastError}`) : null,
+					poll && poll.lastError ? h('p', { className: 'asq-error' }, `${dict.pollError}: ${poll.lastError}`) : null,
+					analysis && analysis.lastError ? h('p', { className: 'asq-error' }, `${dict.analysisError}: ${analysis.lastError}`) : null,
 					outbox && outbox.lastError && outbox.failed > 0 ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${outbox.lastError}`) : null,
 					commands && commands.lastError ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${commands.lastError}`) : null) : null,
 
@@ -469,7 +475,7 @@ window.__ModuleLoader__.load({
 						}) }, busy === 'analyze' ? dict.analyzing : dict.analyzeNow),
 						h('button', { type: 'button', className: 'asq-button', disabled: pendingBusy, onClick: () => void run('check', async () => {
 							const body = await api('/check', { method: 'POST', body: JSON.stringify({}) });
-							setNotice(dict.actionDone);
+							setNotice(dict.checkDone);
 							return body;
 						}) }, busy === 'check' ? dict.checking : dict.checkNow),
 						h('button', { type: 'button', className: 'asq-button', disabled: pendingBusy, onClick: () => void run('pause', () => api('/pause', { method: 'POST', body: JSON.stringify({ paused: !config.paused }) })) },

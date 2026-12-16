@@ -115,7 +115,9 @@ export function apply(ctx, _config = {}) {
 	const logPath = path.join(stateDir, 'plugin.log');
 	const appendLog = (line) => {
 		try {
-			fs.appendFileSync(logPath, `${new Date().toISOString()} ${String(line).replace(/[\r\n]+/g, ' ').slice(0, 500)}\n`, { encoding: 'utf8', mode: 0o600 });
+			// Parser failures append a bounded raw-model preview (<= ~800 chars) for
+			// local diagnosis, so a single service line may be longer than 500 chars.
+			fs.appendFileSync(logPath, `${new Date().toISOString()} ${String(line).replace(/[\r\n]+/g, ' ').slice(0, 2200)}\n`, { encoding: 'utf8', mode: 0o600 });
 		} catch { /* logging must never break the plugin */ }
 	};
 	appendLog(`apply ${VERSION}`);

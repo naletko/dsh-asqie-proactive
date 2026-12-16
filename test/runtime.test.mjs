@@ -123,3 +123,18 @@ test('askLlm turns an error finish into an Error', async (t) => {
 	const runtime = new DshRuntime(ctx, { store: makeStore(t) });
 	await assert.rejects(() => runtime.askLlm({ system: 's', user: 'u' }), /quota/);
 });
+
+test('askLlmDetail keeps a max-tokens finish kind for the analyzer', async (t) => {
+	const ctx = makeCtx();
+	ctx.agentDefaultModel = { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) };
+	ctx.llm = {
+		async *stream() {
+			yield { type: 'text-delta', text: '{"entries":[{"session":"S1"' };
+			yield { type: 'finish', reason: { kind: 'max-tokens' } };
+		},
+	};
+	const runtime = new DshRuntime(ctx, { store: makeStore(t) });
+	const result = await runtime.askLlmDetail({ system: 's', user: 'u', maxTokens: 4096 });
+	assert.equal(result.finishKind, 'max-tokens');
+	assert.equal(result.text, '{"entries":[{"session":"S1"');
+});

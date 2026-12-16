@@ -1,6 +1,6 @@
 {
   "name": "dsh-asqie-proactive",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Asqie Proactive for DeepSeek Harness: a local-first assistant that turns recent work into a shared feed and ideas, sends them to your time.asqie.pro workspace, and brings your phone approvals back into the right DSH chat.",
   "license": "MIT",
   "author": "Asqie",
@@ -71,7 +71,7 @@
     }
   },
   "scripts": {
-    "test": "node test/canonical.test.mjs && node test/payloads.test.mjs && node test/metadata.test.mjs && node test/token-store.test.mjs && node test/runtime.test.mjs && node test/service.test.mjs",
+    "test": "node test/canonical.test.mjs && node test/payloads.test.mjs && node test/activity.test.mjs && node test/metadata.test.mjs && node test/token-store.test.mjs && node test/runtime.test.mjs && node test/service.test.mjs",
     "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/service.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/store.js && node --check lib/token-store.js && node --check lib/payloads.js && node --check lib/canonical.js && node --check lib/contract.js && node --check lib/activity.js && node --check lib/projects.js && node --check lib/messages.js"
   }
 }

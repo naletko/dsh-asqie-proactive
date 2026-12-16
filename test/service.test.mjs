@@ -20,15 +20,19 @@ class FakeRuntime {
 		this.titles = {};
 		this.llmCalls = [];
 		this.llmText = '{"entries":[],"proposals":[]}';
+		this.llmFinishKind = 'stop';
 		this.onDeliver = null;
 	}
 	async listSessions() { return this.sessions; }
 	async readSurface(sessionId) { return this.surfaces[sessionId] ?? { events: [] }; }
 	async readTitle(sessionId) { return this.titles[sessionId] ?? null; }
-	async askLlm({ system, user }) {
-		this.llmCalls.push({ system, user });
-		return typeof this.llmText === 'function' ? await this.llmText(system, user) : this.llmText;
+	async askLlmDetail({ system, user, maxTokens }) {
+		this.llmCalls.push({ system, user, maxTokens });
+		const value = typeof this.llmText === 'function' ? await this.llmText(system, user) : this.llmText;
+		if (value && typeof value === 'object' && typeof value.text === 'string') return { text: value.text, finishKind: value.finishKind ?? this.llmFinishKind };
+		return { text: String(value), finishKind: this.llmFinishKind };
 	}
+	async askLlm(args) { return (await this.askLlmDetail(args)).text; }
 	async deliverCommand(input) {
 		this.deliveries.push(input);
 		if (this.onDeliver) return await this.onDeliver(input);
@@ -475,4 +479,90 @@ test('running sessions wait; after finishing, their messages are summarized once
 	assert.equal(second.sessions, 1);
 	assert.equal(env.runtime.llmCalls.length, 1);
 	assert.equal(env.server.entries.size, 1);
+});
+
+test('truncated model JSON is logged, retried once with four sessions, then accepted', async (t) => {
+	const env = await setup(t);
+	await pair(env);
+	const now = Date.now();
+	env.runtime.sessions = [];
+	for (let i = 1; i <= 6; i += 1) {
+		const sid = `session-${i}`;
+		env.runtime.sessions.push({ sessionId: sid, updatedAt: now - i * 1000, blank: false, running: false, cwd: 'C:\\Projects\\demo' });
+		env.runtime.surfaces[sid] = { events: [
+			{ type: 'user/message', seq: 1, time: now - i * 1000, data: { source: { kind: 'user' }, content: [{ type: 'text', text: `Работа в сессии ${i}` }] } },
+			{ type: 'assistant/message', seq: 2, time: now - i * 1000 + 100, data: { turn: 1, step: 1, message: { content: [{ type: 'text', text: `Итог сессии ${i}` }] } } },
+		] };
+	}
+	const logs = [];
+	env.service.log = (line) => logs.push(line);
+	let calls = 0;
+	const truncated = '{"entries":[{"session":"S1","kind":"result","title":"Начало ответа","summary":"Модель не успела закрыть JSON';
+	env.runtime.llmText = async () => {
+		calls += 1;
+		if (calls === 1) return { text: truncated, finishKind: 'max-tokens' };
+		return { text: JSON.stringify({ entries: [{ session: 'S1', kind: 'result', title: 'Сжатая сводка', summary: 'Первая сессия обработана.' }], proposals: [] }), finishKind: 'stop' };
+	};
+	const result = await env.service.analyze({ manual: true });
+	assert.equal(result.ok, true);
+	assert.equal(result.sessions, 4, 'the retry must only summarize the four most recent sessions');
+	assert.equal(result.entries, 1);
+	assert.equal(env.runtime.llmCalls.length, 2);
+	assert.equal(env.runtime.llmCalls[0].maxTokens, 4096);
+	assert.equal(env.runtime.llmCalls[1].maxTokens, 4096);
+	assert.match(env.runtime.llmCalls[1].system, /ПОВТОР/);
+	assert.match(env.runtime.llmCalls[0].user, /Работа в сессии 6/);
+	assert.match(env.runtime.llmCalls[1].user, /Работа в сессии 4/);
+	assert.equal(env.runtime.llmCalls[1].user.includes('Работа в сессии 5'), false);
+	// The raw preview goes to the local service log (plugin.log) only.
+	assert.equal(logs.length, 1);
+	assert.match(logs[0], /analysis parse failed attempt 1\/2/);
+	assert.match(logs[0], /finish=max-tokens/);
+	assert.match(logs[0], /Начало ответа/);
+	const state = env.service.store.read();
+	assert.equal(state.analysis.lastError, null);
+	assert.equal(state.cursors['session-1'].lastSeq, 2);
+	assert.equal(state.cursors['session-5'], undefined, 'unprocessed sessions must stay for the next run');
+	assert.equal(env.server.entries.size, 1);
+	// The remaining two sessions are picked up by the next analysis.
+	env.runtime.llmText = JSON.stringify({ entries: [{ session: 'S1', kind: 'result', title: 'Следующая', summary: 'Обработана следующая сессия.' }], proposals: [] });
+	const second = await env.service.analyze({ manual: true });
+	assert.equal(second.ok, true);
+	assert.equal(second.sessions, 2);
+	assert.equal(env.runtime.llmCalls.length, 3);
+	assert.match(env.runtime.llmCalls[2].user, /Работа в сессии 5/);
+});
+
+test('non-JSON answer after both attempts is stored as an analysis error only; binding and polling keep working', async (t) => {
+	const env = await setup(t);
+	await pair(env);
+	const now = Date.now();
+	env.runtime.sessions = [{ sessionId: 'session-1', updatedAt: now, blank: false, running: false, cwd: 'C:\\Projects\\demo' }];
+	env.runtime.surfaces['session-1'] = { events: [
+		{ type: 'user/message', seq: 1, time: now, data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Просто поговорили' }] } },
+		{ type: 'assistant/message', seq: 2, time: now, data: { turn: 1, step: 1, message: { content: [{ type: 'text', text: 'Хорошо.' }] } } },
+	] };
+	const logs = [];
+	env.service.log = (line) => logs.push(line);
+	env.runtime.llmText = () => 'Конечно! Вот мой ответ: сначала я подумал, а JSON не получился.';
+	env.runtime.llmFinishKind = 'stop';
+	const result = await env.service.analyze({ manual: true });
+	assert.equal(result.ok, false);
+	assert.match(result.error, /не JSON/);
+	assert.equal(env.runtime.llmCalls.length, 2);
+	assert.equal(logs.length, 2);
+	assert.match(logs[0], /attempt 1\/2/);
+	assert.match(logs[1], /attempt 2\/2/);
+	assert.match(logs[0], /Конечно! Вот мой ответ/);
+	const summary = env.service.summary();
+	assert.equal(summary.paired, true);
+	assert.equal(summary.status, 'active');
+	assert.equal(summary.tokenStorage.configured, true);
+	assert.match(summary.analysis.lastError, /не JSON/);
+	assert.equal(summary.poll.lastError, null);
+	assert.equal(env.server.entries.size, 0);
+	// Server polling is independent of the analysis parse error.
+	const poll = await env.service.pollInbox();
+	assert.equal(poll.ok, true);
+	assert.equal(env.service.summary().status, 'active');
 });
