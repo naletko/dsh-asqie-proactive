@@ -1,0 +1,517 @@
+/**
+ * dsh-asqie-proactive — browser half.
+ *
+ * A plain window.__ModuleLoader__ registration (no bundler). It puts one
+ * settings panel on the bundle page, on the plugin row's Configure page and in
+ * Settings → Asqie Proactive. All network work happens on the Host; the browser
+ * only calls the same-origin /api/asqie-proactive routes with a custom header
+ * that cross-site forms cannot set.
+ */
+window.__ModuleLoader__.load({
+	id: 'dsh-asqie-proactive',
+	factory(require) {
+		const React = require('react');
+		const { createElement: h, useState, useEffect, useCallback, useRef } = React;
+		const API = '/api/asqie-proactive';
+		const STYLE_ID = 'dsh-asqie-proactive-style';
+
+		const STRINGS = {
+			ru: {
+				nav: 'Asqie Proactive',
+				title: 'Asqie Proactive',
+				subtitle: 'Проактивный ассистент для вашего рабочего пространства time.asqie.pro',
+				summary: 'Подключение к time.asqie.pro, сводки работы и согласования изменений.',
+				loading: 'Читаю состояние…',
+				refresh: 'Обновить',
+				serverUrl: 'Адрес API',
+				serverUrlHint: 'По умолчанию production. Для локальной разработки можно указать адрес DDEV.',
+				advanced: 'Дополнительно: адрес сервера',
+				pairTitle: 'Привязать это устройство',
+				pairHint: 'Получите одноразовый код в PWA time.asqie.pro → нужное рабочее пространство → «Добавить устройство». Код действует 10 минут.',
+				pairCode: 'Код привязки',
+				pairCodePlaceholder: 'ABCD-EFGH',
+				connect: 'Подключить',
+				pairing: 'Подключаю…',
+				reconnect: 'Привязать заново',
+				disconnect: 'Отключить',
+				confirmDisconnect: 'Отключить это устройство? Локальная очередь и данные плагина будут очищены. Токен будет удалён.',
+				statusLabel: 'Статус',
+				status: { unpaired: 'Не привязано', active: 'Работает', paused: 'На паузе', inactive: 'Доступ приостановлен', revoked: 'Устройство отключено на сервере', token_missing: 'Токен не найден' },
+				device: 'Устройство',
+				workspace: 'Рабочее пространство',
+				access: 'Доступ',
+				accessActive: 'активен',
+				accessUntil: 'до',
+				accessInactive: 'приостановлен',
+				token: 'Хранение токена',
+				lastCheck: 'Последняя проверка',
+				lastAnalysis: 'Последний анализ',
+				never: 'ещё не было',
+				queue: 'Очередь',
+				outboxPending: 'к отправке',
+				outboxFailed: 'с ошибкой',
+				commandsActive: 'команд в работе',
+				autoTitle: 'Проактивный анализ',
+				autoLabel: 'Автоматически собирать сводки из свежих чатов',
+				intervalLabel: 'Как часто анализировать, минут',
+				save: 'Сохранить настройки',
+				saving: 'Сохраняю…',
+				updating: 'Обновляю…',
+				saved: 'Настройки сохранены.',
+				intervalError: 'Укажите целое число минут от 1 до 1440.',
+				pause: 'Поставить на паузу',
+				resume: 'Возобновить',
+				checkNow: 'Проверить сейчас',
+				analyzeNow: 'Анализировать сейчас',
+				analyzing: 'Анализирую…',
+				checking: 'Проверяю…',
+				actionDone: 'Готово.',
+				analysisResult: 'Анализ — сессий: {sessions}, записей: {entries}, идей: {proposals}.',
+				analysisEmpty: 'Свежих завершённых чатов для анализа нет.',
+				lastError: 'Последняя ошибка',
+				pausedNotice: 'Автоматические опросы сервера и анализ приостановлены. Кнопки «Проверить сейчас» и «Анализировать сейчас» работают вручную.',
+				inactiveNotice: 'Доступ приостановлен или истёк. Локальные данные сохранены; плагин сам проверит доступ позже и продолжит работу, когда он снова активен.',
+				revokedNotice: 'Устройство отключено на сервере. Привяжите его заново новым кодом из PWA.',
+				tokenMissing: 'Токен устройства не найден. Привяжите устройство заново.',
+				howItWorks: 'Что уходит на сервер',
+				howItWorksText: 'Только короткие структурированные сводки, идеи и заявки на изменение. Полные диалоги, промпты и секреты остаются локально. Автосуммаризация читает последние завершённые сообщения в ваших обычных чатах DSH, не трогая служебный контекст, вызовы инструментов и рассуждения модели; результат отправляется в time.asqie.pro.',
+				backlogNote: 'Новые чаты и изменения появляются в PWA после проверки. Устройство опрашивает сервер примерно каждые {seconds} с. Если DSH закрыт, плагин не работает; команды ждут в PWA до следующего запуска.',
+				localErrorTitle: 'Ошибки',
+				started: 'Запущено.',
+				seconds: 'с',
+				version: 'версия',
+				languageSwitch: 'Язык панели',
+				invalidCode: 'Введите код из PWA.',
+				networkError: 'Нет связи с DSH. Попробуйте ещё раз.',
+				staleNotice: 'Не удалось обновить состояние — показаны последние известные данные.',
+				tokenKinds: {
+					'os-dpapi': 'Защищённое хранилище Windows (DPAPI)',
+					'os-keychain': 'Связка ключей macOS (Keychain)',
+					'os-safeStorage': 'Защищённое хранилище операционной системы',
+					'file-0600': 'Файл, доступный только владельцу',
+				},
+			},
+			en: {
+				nav: 'Asqie Proactive',
+				title: 'Asqie Proactive',
+				subtitle: 'A proactive assistant for your time.asqie.pro workspace',
+				summary: 'Connect to time.asqie.pro, review work summaries and approve changes.',
+				loading: 'Reading state…',
+				refresh: 'Refresh',
+				serverUrl: 'API address',
+				serverUrlHint: 'Production by default. Point it at DDEV for local development.',
+				advanced: 'Advanced: server address',
+				pairTitle: 'Pair this device',
+				pairHint: 'Create a one-time code in the time.asqie.pro PWA → the needed workspace → “Add device”. The code lives for 10 minutes.',
+				pairCode: 'Pairing code',
+				pairCodePlaceholder: 'ABCD-EFGH',
+				connect: 'Connect',
+				pairing: 'Connecting…',
+				reconnect: 'Pair again',
+				disconnect: 'Disconnect',
+				confirmDisconnect: 'Disconnect this device? Local queue and plugin state will be cleared. The token will be removed.',
+				statusLabel: 'Status',
+				status: { unpaired: 'Not paired', active: 'Working', paused: 'Paused', inactive: 'Access suspended', revoked: 'Device revoked on the server', token_missing: 'Token missing' },
+				device: 'Device',
+				workspace: 'Workspace',
+				access: 'Access',
+				accessActive: 'active',
+				accessUntil: 'until',
+				accessInactive: 'suspended',
+				token: 'Token storage',
+				lastCheck: 'Last check',
+				lastAnalysis: 'Last analysis',
+				never: 'never',
+				queue: 'Queue',
+				outboxPending: 'to send',
+				outboxFailed: 'failed',
+				commandsActive: 'commands in progress',
+				autoTitle: 'Proactive analysis',
+				autoLabel: 'Summarize fresh chats automatically',
+				intervalLabel: 'Analyze every, minutes',
+				save: 'Save settings',
+				saving: 'Saving…',
+				updating: 'Refreshing…',
+				saved: 'Settings saved.',
+				intervalError: 'Enter a whole number of minutes from 1 to 1440.',
+				pause: 'Pause',
+				resume: 'Resume',
+				checkNow: 'Check now',
+				analyzeNow: 'Analyze now',
+				analyzing: 'Analyzing…',
+				checking: 'Checking…',
+				actionDone: 'Done.',
+				analysisResult: 'Analysis — sessions: {sessions}, entries: {entries}, ideas: {proposals}.',
+				analysisEmpty: 'No fresh finished chats to analyze.',
+				lastError: 'Last error',
+				pausedNotice: 'Automatic server polling and analysis are paused. Check now and Analyze now still run manually.',
+				inactiveNotice: 'Access is suspended or expired. Local data is kept; the plugin will probe access again and resume when it is active.',
+				revokedNotice: 'The device was revoked on the server. Pair it again with a new code from the PWA.',
+				tokenMissing: 'The device token is missing. Pair the device again.',
+				howItWorks: 'What is sent to the server',
+				howItWorksText: 'Only short structured summaries, ideas and change requests. Full chats, prompts and secrets stay local. Auto-summarization reads recent finished messages from your ordinary DSH chats — not runtime context, tool calls or model reasoning — and sends the result to time.asqie.pro.',
+				backlogNote: 'New chats and changes appear in the PWA after a check. The device polls the server about every {seconds} s. With DSH closed the plugin is not running; commands wait in the PWA until the next launch.',
+				localErrorTitle: 'Errors',
+				started: 'Started.',
+				seconds: 's',
+				version: 'version',
+				languageSwitch: 'Panel language',
+				invalidCode: 'Enter the code from the PWA.',
+				networkError: 'Cannot reach DSH. Please try again.',
+				staleNotice: 'Could not refresh the state — showing the last known values.',
+				tokenKinds: {
+					'os-dpapi': 'Windows protected storage (DPAPI)',
+					'os-keychain': 'macOS Keychain',
+					'os-safeStorage': 'OS-protected storage',
+					'file-0600': 'Owner-only file',
+				},
+			},
+		};
+
+		function currentLanguage() {
+			try {
+				const lang = (document.documentElement.lang || navigator.language || 'ru').toLowerCase();
+				return lang.startsWith('ru') ? 'ru' : 'en';
+			} catch { return 'en'; }
+		}
+		function strings() { return STRINGS[currentLanguage()]; }
+		function format(template, values) {
+			return String(template).replace(/\{(\w+)\}/g, (_match, key) => (values && values[key] !== undefined ? String(values[key]) : `{${key}}`));
+		}
+		function timeText(value, never) {
+			if (!value) return never;
+			const date = new Date(value);
+			if (!Number.isFinite(date.getTime())) return String(value);
+			try { return date.toLocaleString(currentLanguage() === 'ru' ? 'ru-RU' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }); }
+			catch { return date.toISOString(); }
+		}
+
+		const CSS = `
+.asq-panel { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 10px; max-width: 820px; color: var(--dsw-alias-label-primary, #e9ecf1); font-size: 13px; line-height: 1.5; }
+.asq-head h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.asq-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--dsw-alias-label-tertiary, #8b93a1); }
+.asq-card { border: 1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.2)); border-radius: 10px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.05)); display: flex; flex-direction: column; gap: 10px; }
+.asq-card h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.asq-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.asq-grid { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 5px 14px; margin: 0; }
+.asq-grid dt { color: var(--dsw-alias-label-tertiary, #8b93a1); font-size: 12px; }
+.asq-grid dd { margin: 0; word-break: break-word; }
+.asq-field { display: flex; flex-direction: column; gap: 5px; }
+.asq-label { font-size: 12px; color: var(--dsw-alias-label-secondary, #b8bfca); }
+.asq-input { box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.3)); background: var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.08)); color: var(--dsw-alias-label-primary, #e9ecf1); font: inherit; }
+.asq-input:focus { outline: none; border-color: var(--dsw-alias-brand-primary, #3b6ef5); }
+.asq-input:disabled { opacity: 0.6; }
+.asq-button { min-height: 32px; padding: 5px 12px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.3)); background: var(--dsw-alias-button-elevated-fill, rgba(128,128,128,0.1)); color: var(--dsw-alias-label-primary, #e9ecf1); font: inherit; cursor: pointer; }
+.asq-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.18)); }
+.asq-button:disabled { opacity: 0.5; cursor: default; }
+.asq-button-primary { background: var(--dsw-alias-button-primary-fill, #3b6ef5); border-color: transparent; color: var(--dsw-alias-label-primary-inverted, #fff); }
+.asq-button-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, #325fd6); }
+.asq-button-danger { color: var(--dsw-alias-state-error-primary, #e5646a); }
+.asq-button-danger:hover:not(:disabled) { color: var(--dsw-alias-state-error-primary, #e5646a); background: var(--dsw-alias-interactive-bg-hover-danger, rgba(229,100,106,0.16)); }
+.asq-hint { margin: 0; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-tertiary, #8b93a1); }
+.asq-error { margin: 0; font-size: 12.5px; color: var(--dsw-alias-state-error-primary, #e5646a); }
+.asq-ok { margin: 0; font-size: 12.5px; color: var(--dsw-alias-state-success-primary, #3fa96b); }
+.asq-banner { border-radius: 8px; padding: 8px 11px; font-size: 12.5px; border: 1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.2)); }
+.asq-banner-warn { border-color: var(--dsw-alias-state-warn-primary, #e0a63a); color: var(--dsw-alias-label-secondary, #d0d4dc); }
+.asq-banner-error { border-color: var(--dsw-alias-state-error-primary, #e5646a); color: var(--dsw-alias-state-error-primary, #e5646a); }
+.asq-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--dsw-alias-label-tertiary, #8b93a1); }
+.asq-dot-on { background: var(--dsw-alias-state-success-primary, #3fa96b); }
+.asq-dot-warn { background: var(--dsw-alias-state-warn-primary, #e0a63a); }
+.asq-dot-off { background: var(--dsw-alias-state-error-primary, #e5646a); }
+.asq-check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.asq-check input { margin-top: 3px; }
+.asq-inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.asq-inline .asq-field { min-width: 180px; }
+.asq-details { font-size: 12px; color: var(--dsw-alias-label-tertiary, #8b93a1); }
+.asq-details summary { cursor: pointer; }
+.asq-details p { margin: 6px 0 0; line-height: 1.55; }
+`;
+		function useStyles() {
+			useEffect(() => {
+				if (typeof document === 'undefined') return undefined;
+				if (document.getElementById(STYLE_ID)) return undefined;
+				const style = document.createElement('style');
+				style.id = STYLE_ID;
+				style.textContent = CSS;
+				document.head.appendChild(style);
+				return undefined;
+			}, []);
+		}
+
+		async function api(route, init) {
+			const headers = { 'x-asqie-proactive': '1' };
+			if (init && init.body) headers['Content-Type'] = 'application/json';
+			let response;
+			try {
+				response = await fetch(`${API}${route}`, { cache: 'no-store', ...init, headers });
+			} catch {
+				throw new Error(strings().networkError);
+			}
+			let body;
+			try { body = await response.json(); } catch { body = null; }
+			if (!body || body.ok !== true) throw new Error((body && body.error) || `HTTP ${response.status}`);
+			return body;
+		}
+
+		function StatusDot({ status }) {
+			const kind = status === 'active' ? 'on' : (status === 'paused' || status === 'inactive') ? 'warn' : (status === 'unpaired' || status === 'token_missing') ? '' : 'off';
+			return h('span', { className: `asq-dot ${kind ? `asq-dot-${kind}` : ''}`, 'aria-hidden': true });
+		}
+
+		/** Friendly, localized name for the token store; the raw codec name is implementation detail. */
+		function tokenStorageLabel(dict, tokenStorage) {
+			if (!tokenStorage) return '—';
+			const kind = tokenStorage.protectionKind;
+			return (dict.tokenKinds && kind && dict.tokenKinds[kind]) || tokenStorage.protection || kind || '—';
+		}
+
+		function AsqiePanel({ view }) {
+			const dict = strings();
+			const [state, setState] = useState(null);
+			const [loadError, setLoadError] = useState('');
+			const [busy, setBusy] = useState('');
+			const [notice, setNotice] = useState('');
+			const [error, setError] = useState('');
+			const [serverDraft, setServerDraft] = useState(null);
+			const [codeDraft, setCodeDraft] = useState('');
+			const [autoDraft, setAutoDraft] = useState(null);
+			const [intervalDraft, setIntervalDraft] = useState(null);
+			const mounted = useRef(true);
+
+			useStyles();
+
+			const load = useCallback(async () => {
+				try {
+					const body = await api('/state');
+					if (!mounted.current) return;
+					setState(body);
+					setLoadError('');
+				} catch (failure) {
+					if (mounted.current) setLoadError(failure.message || String(failure));
+				}
+			}, []);
+
+			useEffect(() => {
+				mounted.current = true;
+				void load();
+				const timer = setInterval(() => { void load(); }, 4000);
+				return () => { mounted.current = false; clearInterval(timer); };
+			}, [load]);
+
+			useEffect(() => {
+				if (!state) return;
+				if (serverDraft === null) setServerDraft(state.serverUrl || '');
+				if (autoDraft === null) setAutoDraft(state.config ? state.config.autoSummarize !== false : true);
+				if (intervalDraft === null) setIntervalDraft(state.config ? state.config.analyzeEveryMinutes : 15);
+			}, [state, serverDraft, autoDraft, intervalDraft]);
+
+			const run = async (label, action, onDone) => {
+				setBusy(label);
+				setError('');
+				setNotice('');
+				try {
+					const body = await action();
+					if (mounted.current) {
+						if (body && typeof body === 'object') setState(body);
+						if (onDone) onDone(body);
+					}
+				} catch (failure) {
+					if (mounted.current) setError(failure.message || String(failure));
+				} finally {
+					if (mounted.current) setBusy('');
+				}
+			};
+
+			const pair = async () => {
+				const code = codeDraft.trim();
+				if (!code) { setError(dict.invalidCode); return; }
+				await run('pair', async () => {
+					const body = await api('/pair', {
+						method: 'POST',
+						body: JSON.stringify({ code, serverUrl: (serverDraft === null ? (state && state.serverUrl) : serverDraft) || '' }),
+					});
+					setCodeDraft('');
+					setServerDraft(body.serverUrl || null);
+					setAutoDraft(null);
+					setIntervalDraft(null);
+					setNotice(dict.started);
+					return body;
+				});
+			};
+
+			if (view === 'summary') {
+				return h('span', null, state ? (dict.status[state.status] || state.status) : dict.summary);
+			}
+
+			const paired = Boolean(state && state.paired);
+			const status = state ? state.status : 'unpaired';
+			const showPair = !!state && !paired;
+			const access = state && state.access;
+			const device = state && state.device;
+			const workspace = state && state.workspace;
+			const analysis = state && state.analysis;
+			const poll = state && state.poll;
+			const outbox = state && state.outbox;
+			const commands = state && state.commands;
+			const tokenStorage = state && state.tokenStorage;
+			const canAct = paired;
+			const config = state && state.config ? state.config : { autoSummarize: true, analyzeEveryMinutes: 15, pollIntervalSeconds: 5 };
+			const pendingBusy = busy !== '';
+			const accessText = access ? (access.active ? `${dict.accessActive}${access.until ? ` ${dict.accessUntil} ${timeText(access.until, dict.never)}` : ''}` : dict.accessInactive) : '—';
+
+			return h('section', { className: 'asq-panel', 'aria-label': dict.title },
+				h('header', { className: 'asq-head' },
+					h('h3', null, dict.title),
+					h('p', { className: 'asq-sub' }, `${dict.subtitle} · ${dict.version} ${state ? state.version : ''}`.trim())),
+				loadError ? h('p', { className: 'asq-error', role: 'alert' }, loadError) : null,
+				loadError && state ? h('div', { className: 'asq-banner asq-banner-warn' }, dict.staleNotice) : null,
+				!state && !loadError ? h('p', { className: 'asq-hint', role: 'status' }, dict.loading) : null,
+				state ? h('div', { className: 'asq-card' },
+					h('div', { className: 'asq-row' },
+						h('span', { style: { display: 'inline-flex', alignItems: 'center' } },
+							h(StatusDot, { status }),
+							h('strong', null, dict.status[status] || status)),
+						state.paused ? h('span', { className: 'asq-hint' }, dict.status.paused) : null),
+					h('dl', { className: 'asq-grid' },
+						device ? h(React.Fragment, null,
+							h('dt', null, dict.device), h('dd', null, `${device.name || device.id}${device.platform ? ` · ${device.platform}` : ''}`)) : null,
+						workspace ? h(React.Fragment, null,
+							h('dt', null, dict.workspace), h('dd', null, workspace.title || workspace.id)) : null,
+						h('dt', null, dict.access), h('dd', null, accessText),
+						tokenStorage ? h(React.Fragment, null, h('dt', null, dict.token), h('dd', null, tokenStorageLabel(dict, tokenStorage))) : null,
+						h('dt', null, dict.lastCheck), h('dd', null, timeText(poll && poll.lastPollAt, dict.never)),
+						h('dt', null, dict.lastAnalysis), h('dd', null, timeText(analysis && analysis.lastRunAt, dict.never))),
+					h('p', { className: 'asq-hint' },
+						`${dict.queue}: ${dict.outboxPending} ${outbox ? outbox.pending : 0}${outbox && outbox.failed ? ` · ${dict.outboxFailed} ${outbox.failed}` : ''} · ${dict.commandsActive}: ${commands ? commands.active : 0}`),
+					analysis && analysis.lastSummary && !analysis.lastSummary.empty ? h('p', { className: 'asq-hint' }, format(dict.analysisResult, { sessions: analysis.lastSummary.sessions ?? 0, entries: analysis.lastSummary.entries ?? 0, proposals: analysis.lastSummary.proposals ?? 0 })) : null,
+					poll && poll.lastError ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${poll.lastError}`) : null,
+					analysis && analysis.lastError ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${analysis.lastError}`) : null,
+					outbox && outbox.lastError && outbox.failed > 0 ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${outbox.lastError}`) : null,
+					commands && commands.lastError ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${commands.lastError}`) : null) : null,
+
+				state && status === 'paused' ? h('div', { className: 'asq-banner asq-banner-warn' }, dict.pausedNotice) : null,
+				state && status === 'inactive' ? h('div', { className: 'asq-banner asq-banner-warn' }, dict.inactiveNotice) : null,
+				state && status === 'revoked' ? h('div', { className: 'asq-banner asq-banner-error' }, dict.revokedNotice) : null,
+				state && status === 'token_missing' ? h('div', { className: 'asq-banner asq-banner-warn' }, dict.tokenMissing) : null,
+
+				showPair ? h('div', { className: 'asq-card' },
+					h('h4', null, status === 'unpaired' ? dict.pairTitle : dict.reconnect),
+					h('p', { className: 'asq-hint' }, dict.pairHint),
+					h('label', { className: 'asq-field', htmlFor: 'asq-pair-code' },
+						h('span', { className: 'asq-label' }, dict.pairCode),
+						h('input', {
+							id: 'asq-pair-code', className: 'asq-input', type: 'text', autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false,
+							placeholder: dict.pairCodePlaceholder, value: codeDraft, disabled: pendingBusy,
+							onChange: (event) => setCodeDraft(event.target.value),
+							onKeyDown: (event) => { if (event.key === 'Enter' && codeDraft.trim() !== '' && !pendingBusy) void pair(); },
+						})),
+					h('details', { className: 'asq-details' },
+						h('summary', null, dict.advanced),
+						h('label', { className: 'asq-field', htmlFor: 'asq-server-url', style: { marginTop: 8 } },
+							h('span', { className: 'asq-label' }, dict.serverUrl),
+							h('input', {
+								id: 'asq-server-url', className: 'asq-input', type: 'url', inputMode: 'url', spellCheck: false,
+								value: serverDraft === null ? (state ? state.serverUrl : '') : serverDraft,
+								disabled: pendingBusy,
+								onChange: (event) => { setServerDraft(event.target.value); setError(''); },
+							}),
+							h('span', { className: 'asq-hint' }, dict.serverUrlHint))),
+					h('div', { className: 'asq-row' },
+						h('button', {
+							type: 'button', className: 'asq-button asq-button-primary',
+							disabled: pendingBusy || codeDraft.trim() === '',
+							onClick: () => void pair(),
+						}, busy === 'pair' ? dict.pairing : (status === 'unpaired' ? dict.connect : dict.reconnect)),
+						h('button', { type: 'button', className: 'asq-button', disabled: pendingBusy, onClick: () => { void run('refresh', () => api('/state')); } }, busy === 'refresh' ? dict.updating : dict.refresh))) : null,
+
+				paired ? h('div', { className: 'asq-card' },
+					h('h4', null, dict.autoTitle),
+					h('label', { className: 'asq-check' },
+						h('input', {
+							type: 'checkbox', checked: autoDraft === null ? config.autoSummarize !== false : autoDraft,
+							disabled: pendingBusy, onChange: (event) => { setAutoDraft(event.target.checked); setNotice(''); setError(''); },
+						}),
+						h('span', null, dict.autoLabel)),
+					h('div', { className: 'asq-inline' },
+						h('label', { className: 'asq-field', htmlFor: 'asq-interval' },
+							h('span', { className: 'asq-label' }, dict.intervalLabel),
+							h('input', {
+								id: 'asq-interval', className: 'asq-input', type: 'number', min: 1, max: 1440, step: 1,
+								value: intervalDraft === null ? config.analyzeEveryMinutes : intervalDraft,
+								disabled: pendingBusy,
+								onChange: (event) => { setIntervalDraft(event.target.value); setNotice(''); setError(''); },
+							})),
+						h('button', {
+							type: 'button', className: 'asq-button', disabled: pendingBusy,
+							onClick: () => {
+								const raw = intervalDraft === null ? config.analyzeEveryMinutes : intervalDraft;
+								const minutes = Number(raw);
+								if (String(raw).trim() === '' || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+									setNotice('');
+									setError(dict.intervalError);
+									return;
+								}
+								void run('save', async () => {
+									const body = await api('/config', { method: 'POST', body: JSON.stringify({ autoSummarize: autoDraft === null ? config.autoSummarize !== false : autoDraft, analyzeEveryMinutes: minutes }) });
+									setAutoDraft(body.config ? body.config.autoSummarize !== false : autoDraft);
+									setIntervalDraft(body.config ? body.config.analyzeEveryMinutes : intervalDraft);
+									setNotice(dict.saved);
+									return body;
+								});
+							},
+						}, busy === 'save' ? dict.saving : dict.save)),
+					h('div', { className: 'asq-row' },
+						h('button', { type: 'button', className: 'asq-button asq-button-primary', disabled: pendingBusy, onClick: () => void run('analyze', async () => {
+							const body = await api('/analyze', { method: 'POST', body: JSON.stringify({}) });
+							if (body.sessions === 0) setNotice(dict.analysisEmpty);
+							else setNotice(format(dict.analysisResult, { sessions: body.sessions ?? 0, entries: body.entries ?? 0, proposals: body.proposals ?? 0 }));
+							return body;
+						}) }, busy === 'analyze' ? dict.analyzing : dict.analyzeNow),
+						h('button', { type: 'button', className: 'asq-button', disabled: pendingBusy, onClick: () => void run('check', async () => {
+							const body = await api('/check', { method: 'POST', body: JSON.stringify({}) });
+							setNotice(dict.actionDone);
+							return body;
+						}) }, busy === 'check' ? dict.checking : dict.checkNow),
+						h('button', { type: 'button', className: 'asq-button', disabled: pendingBusy, onClick: () => void run('pause', () => api('/pause', { method: 'POST', body: JSON.stringify({ paused: !config.paused }) })) },
+							config.paused ? dict.resume : dict.pause),
+						h('button', { type: 'button', className: 'asq-button asq-button-danger', disabled: pendingBusy, onClick: () => {
+							if (typeof window !== 'undefined' && !window.confirm(dict.confirmDisconnect)) return;
+							void run('disconnect', async () => {
+								const body = await api('/disconnect', { method: 'POST', body: JSON.stringify({}) });
+								setNotice('');
+								setError('');
+								setCodeDraft('');
+								setServerDraft(null);
+								setAutoDraft(null);
+								setIntervalDraft(null);
+								return body;
+							});
+						} }, dict.disconnect)),
+					h('p', { className: 'asq-hint' }, format(dict.backlogNote, { seconds: (config && config.pollIntervalSeconds) || 5 })),
+					h('div', { className: 'asq-row' },
+						h('button', { type: 'button', className: 'asq-button', disabled: pendingBusy, onClick: () => void run('refresh', () => api('/state')) }, busy === 'refresh' ? dict.updating : dict.refresh))) : null,
+
+				notice ? h('p', { className: 'asq-ok', role: 'status' }, notice) : null,
+				error ? h('p', { className: 'asq-error', role: 'alert' }, error) : null,
+				h('details', { className: 'asq-details' },
+					h('summary', null, dict.howItWorks),
+					h('p', null, dict.howItWorksText)));
+		}
+
+		return {
+			inject: ['slots'],
+			__test: { STRINGS, format, timeText },
+			apply(ctx) {
+				ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+					name: 'plugins.bundle.config', key: 'dsh-asqie-proactive',
+				}, AsqiePanel));
+				ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+					name: 'plugins.row.config', key: 'dsh-asqie-proactive#asqie-proactive',
+				}, AsqiePanel));
+				ctx.slots.inject('settings.section', () => ctx.slots.register({
+					name: 'settings.section', id: 'asqie-proactive', order: 100, label: () => strings().nav,
+				}, AsqiePanel));
+			},
+		};
+	},
+});

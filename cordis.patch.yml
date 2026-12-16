@@ -1,0 +1,10 @@
+# dsh-asqie-proactive bundle layer.
+#
+# One host row owns the local scheduler, the durable queue and the settings
+# routes. The browser half is delivered by dsh.client. No secret or server URL
+# of a particular installation lives here: the token is kept by the plugin's
+# secure TokenStore, and the API address is edited on the plugin's settings page.
+- insert:
+    - id: asqie-proactive
+      name: 'dsh-asqie-proactive'
+      config: {}

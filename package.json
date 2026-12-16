@@ -1,0 +1,70 @@
+{
+  "name": "dsh-asqie-proactive",
+  "version": "0.1.0",
+  "description": "Asqie Proactive for DeepSeek Harness: a local-first assistant that turns recent work into a shared feed and ideas, sends them to your time.asqie.pro workspace, and brings your phone approvals back into the right DSH chat.",
+  "license": "MIT",
+  "author": "Asqie",
+  "homepage": "https://time.asqie.pro",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./icon.svg",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "proactive",
+    "assistant",
+    "timekeeping",
+    "asqie"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "icon.svg",
+    "cordis.patch.yml",
+    "compatibility.json",
+    "lib/*.js",
+    "locale/*.json",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1 <5.0.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.3 <0.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node test/canonical.test.mjs && node test/payloads.test.mjs && node test/metadata.test.mjs && node test/token-store.test.mjs && node test/runtime.test.mjs && node test/service.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/service.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/store.js && node --check lib/token-store.js && node --check lib/payloads.js && node --check lib/canonical.js && node --check lib/contract.js && node --check lib/activity.js && node --check lib/projects.js && node --check lib/messages.js"
+  }
+}
