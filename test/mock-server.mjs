@@ -6,7 +6,7 @@
  */
 import http from 'node:http';
 import { randomUUID, randomBytes } from 'node:crypto';
-import { computeContentHash } from '../lib/canonical.js';
+import { computeContentHash, computeLiveApprovalHash } from '../lib/canonical.js';
 
 const PREFIX = '/api/proactive/v1';
 
@@ -31,7 +31,8 @@ function failure(code, message, fields = {}) {
 }
 
 export class MockAsqieServer {
-	constructor() {
+	constructor(options = {}) {
+		this.clock = typeof options.clock === 'function' ? options.clock : () => Date.now();
 		this.users = new Map();
 		this.workspaces = new Map();
 		this.devices = new Map();
@@ -40,6 +41,7 @@ export class MockAsqieServer {
 		this.entries = new Map();
 		this.proposals = new Map();
 		this.changeRequests = new Map();
+		this.liveApprovals = new Map();
 		this.projects = new Map();
 		this.commands = new Map();
 		this.pushEvents = [];
@@ -54,6 +56,8 @@ export class MockAsqieServer {
 		this.server = http.createServer((req, res) => { void this.#handle(req, res); });
 		this.baseUrl = '';
 	}
+
+	now() { return this.clock(); }
 
 	async start() {
 		await new Promise((resolve) => this.server.listen(0, '127.0.0.1', resolve));
@@ -181,6 +185,65 @@ export class MockAsqieServer {
 		});
 	}
 
+	/** Current live_approval object (tests read it directly). */
+	getLiveApproval(id) {
+		return this.liveApprovals.get(`${this.workspace.id}:${id}`)?.current ?? null;
+	}
+
+	#liveRecord(device, id) {
+		const record = this.liveApprovals.get(`${device.workspaceId}:${id}`);
+		return record && record.deviceId === device.id ? record : null;
+	}
+
+	#liveLazyExpire(record) {
+		if (!record) return;
+		const la = record.current;
+		const expiresMs = Date.parse(la.expires_at);
+		if (!Number.isFinite(expiresMs) || expiresMs > this.now()) return;
+		const nowIso = iso(this.now());
+		if (la.status === 'pending') {
+			la.status = 'expired'; la.updated_at = nowIso; la.resolved_at = nowIso;
+		} else if (la.status === 'approved' && la.delivery_status !== 'started' && la.delivery_status !== 'delivered') {
+			la.status = 'expired'; la.delivery_status = null; la.updated_at = nowIso; la.resolved_at = nowIso;
+		} else if (la.status === 'rejected' && la.delivery_status !== 'delivered' && la.delivery_status !== 'failed') {
+			la.delivery_status = 'failed'; la.delivery_message = 'Срок доставки истёк'; la.updated_at = nowIso; la.resolved_at = nowIso;
+		}
+	}
+
+	/** Simulate the PWA decision endpoint for a live approval. */
+	decideLive(liveId, { version, content_hash, decision } = {}) {
+		const record = this.liveApprovals.get(`${this.workspace.id}:${liveId}`);
+		if (!record) return { status: 404, body: failure('not_found', 'Live approval not found') };
+		this.#liveLazyExpire(record);
+		const la = record.current;
+		if (decision !== 'approve' && decision !== 'reject') return { status: 422, body: failure('validation_error', 'Unknown decision') };
+		if (la.last_decision === decision && ['approved', 'rejected', 'allowed'].includes(la.status)) {
+			return { status: 200, body: { live_approval: la, command_id: la.last_command_id, server_time: iso(this.now()) } };
+		}
+		if (la.status === 'expired') return { status: 409, body: { ...failure('expired', 'Live approval expired'), live_approval: la } };
+		if (la.status !== 'pending') return { status: 409, body: { ...failure('already_decided', 'Already decided'), live_approval: la } };
+		if (Number(version) !== Number(la.version) || content_hash !== la.content_hash) {
+			return { status: 409, body: { ...failure('version_conflict', 'Version or hash mismatch'), live_approval: la } };
+		}
+		const nowIso = iso(this.now());
+		const decisionId = randomUUID();
+		la.status = decision === 'approve' ? 'approved' : 'rejected';
+		la.delivery_status = 'queued';
+		la.decided_at = nowIso;
+		la.updated_at = nowIso;
+		la.decision_id = decisionId;
+		la.last_decision = decision;
+		const command = this.createCommand(record.deviceId, decision === 'approve' ? 'live_approval.approve' : 'live_approval.reject', {
+			live_approval_id: la.id, version: la.version, content_hash: la.content_hash, decision_id: decisionId,
+			expires_at: la.expires_at, tool_name: la.tool_name, title: la.title,
+			local_session_id: la.local_session_id, project: null,
+			local_project: { project_key: la.project_key, project_title: la.project_title ?? null, project_path: la.project_path ?? null },
+		});
+		la.last_command_id = command.id;
+		record.decisions.push({ id: decisionId, decision, createdAt: nowIso });
+		return { status: 200, body: { live_approval: la, command_id: command.id, server_time: nowIso } };
+	}
+
 	#refreshProposalStatus(command) {
 		const proposalId = command.payload?.proposal_id;
 		if (!proposalId) return;
@@ -232,7 +295,7 @@ export class MockAsqieServer {
 				return json(res, 201, {
 					device: { id, name: device.name, platform: device.platform, plugin_version: device.plugin_version, status: 'active', created_at: device.created_at },
 					workspace: this.workspace, user: { id: this.user.id }, access: this.user.access,
-					device_token: token, server_time: iso(),
+					device_token: token, server_time: iso(this.now()),
 				});
 			}
 
@@ -246,7 +309,7 @@ export class MockAsqieServer {
 			if (method === 'GET' && pathname === '/device/me') {
 				return json(res, 200, {
 					device: { id: device.id, name: device.name, platform: device.platform, plugin_version: device.plugin_version, status: device.status, last_seen_at: device.last_seen_at, created_at: device.created_at },
-					workspace: this.workspace, access: this.user.access, server_time: iso(),
+					workspace: this.workspace, access: this.user.access, server_time: iso(this.now()),
 				});
 			}
 			if (method === 'GET' && pathname === '/device/projects') {
@@ -256,12 +319,74 @@ export class MockAsqieServer {
 			if (method === 'GET' && pathname === '/device/inbox') {
 				const commands = [...this.commands.values()]
 					.filter((c) => c.deviceId === device.id && ['queued', 'delivered'].includes(c.status))
+					.filter((c) => {
+						if (c.type !== 'live_approval.approve' && c.type !== 'live_approval.reject') return true;
+						const record = this.liveApprovals.get(`${workspaceId}:${c.payload?.live_approval_id}`);
+						this.#liveLazyExpire(record);
+						const la = record?.current;
+						if (!la) return false;
+						const expected = c.type === 'live_approval.approve' ? 'approved' : 'rejected';
+						return la.status === expected && ['queued', 'started'].includes(la.delivery_status);
+					})
 					.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, 50);
 				for (const c of commands) { if (c.status === 'queued') c.status = 'delivered'; c.updatedAt = iso(); }
 				return json(res, 200, {
 					commands: commands.map((c) => ({ id: c.id, type: c.type, created_at: c.createdAt, payload: c.payload })),
-					server_time: iso(),
+					server_time: iso(this.now()),
 				});
+			}
+			if (method === 'POST' && pathname === '/device/live-approvals') {
+				const bad = (fields) => json(res, 422, failure('validation_error', 'Invalid live approval', fields));
+				if (typeof body.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.id)) return bad({ id: 'Expected UUID v4' });
+				for (const key of ['project_key', 'local_session_id', 'tool_name', 'title', 'summary', 'reason', 'preview_markdown']) {
+					if (typeof body[key] !== 'string' || body[key].trim() === '') return bad({ [key]: 'Required non-empty string' });
+				}
+				if (computeLiveApprovalHash(body) !== body.content_hash) return bad({ content_hash: 'Computed hash differs' });
+				const key = `${workspaceId}:${body.id}`;
+				const existing = this.liveApprovals.get(key);
+				if (existing) {
+					if (existing.current.content_hash === body.content_hash) {
+						this.#liveLazyExpire(existing);
+						return json(res, 200, { live_approval: existing.current });
+					}
+					return json(res, 409, failure('version_conflict', 'Same id, different content'));
+				}
+				const nowMs = this.now();
+				let expiresMs;
+				if (body.expires_at !== undefined) {
+					if (typeof body.expires_at !== 'string' || !Number.isFinite(Date.parse(body.expires_at))) return bad({ expires_at: 'Expected ISO date' });
+					expiresMs = Date.parse(body.expires_at);
+					if (expiresMs <= nowMs || expiresMs > nowMs + 60 * 60_000) return bad({ expires_at: 'Must be in the future and within 60 minutes' });
+				} else expiresMs = nowMs + 15 * 60_000;
+				const nowIso = iso(nowMs);
+				const current = {
+					...body, deviceId: device.id, version: 1, status: 'pending', delivery_status: null,
+					delivery_message: null, received_at: nowIso, updated_at: nowIso, decided_at: null, resolved_at: null,
+					expires_at: iso(expiresMs), decision_id: null,
+				};
+				this.liveApprovals.set(key, { id: body.id, deviceId: device.id, current, decisions: [] });
+				this.#touchProject(device, body);
+				this.pushEvents.push({ type: 'live_approval.created', id: body.id });
+				return json(res, 201, { live_approval: current });
+			}
+			const liveCancelMatch = /^\/device\/live-approvals\/([^/]+)\/cancel$/.exec(pathname);
+			if (liveCancelMatch && method === 'POST') {
+				const record = this.#liveRecord(device, decodeURIComponent(liveCancelMatch[1]));
+				if (!record) return json(res, 404, failure('not_found', 'Live approval not found'));
+				this.#liveLazyExpire(record);
+				const la = record.current;
+				if (la.status === 'cancelled') return json(res, 200, { live_approval: la });
+				if (la.status === 'expired') return json(res, 409, failure('expired', 'Live approval expired'));
+				if (la.status !== 'pending') return json(res, 409, failure('already_decided', 'Already decided'));
+				la.status = 'cancelled'; la.updated_at = iso(this.now()); la.resolved_at = iso(this.now());
+				return json(res, 200, { live_approval: la });
+			}
+			const liveGetMatch = /^\/device\/live-approvals\/([^/]+)$/.exec(pathname);
+			if (liveGetMatch && method === 'GET') {
+				const record = this.#liveRecord(device, decodeURIComponent(liveGetMatch[1]));
+				if (!record) return json(res, 404, failure('not_found', 'Live approval not found'));
+				this.#liveLazyExpire(record);
+				return json(res, 200, { live_approval: record.current });
 			}
 			let m = /^\/device\/commands\/([^/]+)\/ack$/.exec(pathname);
 			if (method === 'POST' && m) {
@@ -274,6 +399,36 @@ export class MockAsqieServer {
 				if (!allowed[command.status]?.includes(next)) return json(res, 409, failure('invalid_transition', `Cannot go ${command.status} → ${next}`));
 				if (command.type === 'change.approve' && next === 'started' && command.payload.expires_at && Date.parse(command.payload.expires_at) <= Date.now()) {
 					return json(res, 409, failure('expired', 'Approval expired'));
+				}
+				const isLiveCommand = command.type === 'live_approval.approve' || command.type === 'live_approval.reject';
+				if (isLiveCommand) {
+					const liveId = command.payload?.live_approval_id;
+					const record = this.liveApprovals.get(`${workspaceId}:${liveId}`);
+					this.#liveLazyExpire(record);
+					const la = record?.current;
+					if (!la && next !== 'failed' && next !== 'received') return json(res, 409, failure('invalid_state', 'Live approval not found'));
+					if (la && next === 'started') {
+						if (!Number.isFinite(Date.parse(command.payload.expires_at)) || Date.parse(command.payload.expires_at) <= this.now()) return json(res, 409, failure('expired', 'Approval expired'));
+						const expected = command.type === 'live_approval.approve' ? 'approved' : 'rejected';
+						if (la.status !== expected) return json(res, la.status === 'expired' ? 409 : 409, failure(la.status === 'expired' ? 'expired' : 'invalid_state', `Live approval is ${la.status}`));
+						if (la.content_hash !== command.payload.content_hash || Number(la.version) !== Number(command.payload.version)) return json(res, 409, failure('invalid_state', 'Live approval version or hash mismatch'));
+						la.delivery_status = 'started'; la.updated_at = iso(this.now());
+					} else if (la && next === 'completed') {
+						if (command.type === 'live_approval.approve') {
+							if (la.status !== 'approved' && la.status !== 'allowed') return json(res, 409, failure('invalid_state', `Live approval is ${la.status}`));
+							la.status = 'allowed';
+						} else if (la.status !== 'rejected') return json(res, 409, failure('invalid_state', `Live approval is ${la.status}`));
+						la.delivery_status = 'delivered'; la.updated_at = iso(this.now()); la.resolved_at = iso(this.now());
+					} else if (la && next === 'failed') {
+						la.delivery_message = body.message ?? null; la.updated_at = iso(this.now());
+						if (command.type === 'live_approval.approve') {
+							if (la.status === 'approved' || la.status === 'pending') {
+								la.status = 'failed'; la.delivery_status = 'failed'; la.resolved_at = iso(this.now());
+							}
+						} else if (la.status === 'rejected') {
+							la.delivery_status = 'failed'; la.resolved_at = iso(this.now());
+						}
+					}
 				}
 				command.status = next;
 				command.updatedAt = iso();

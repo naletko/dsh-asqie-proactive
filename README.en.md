@@ -13,6 +13,7 @@ This is the client half. The Drupal backend and the Next.js PWA (including Web P
 - **Shared feed** of work entries and ideas across all computers in the workspace.
 - **Phone replies** (`proposal.accept`, `proposal.reply`, `change.*`) arrive through the device inbox and are delivered to the local DSH chat as user-role messages.
 - **Change approvals:** an agent can publish a change request with exact before → after items, a version and a canonical `content_hash`. Approval is applied only after checking the local snapshot, server version/hash, expiry against server time, and active access.
+- **Live tool approvals:** when DSH pauses a tool call for confirmation, the same call is mirrored to the PWA as a separate `live_approval` entity. “Allow once” returns `allowed-once` to that exact waiting call; “Reject” returns `rejected`. The local DSH card keeps working. The plugin verifies the server version/`content_hash`/expiry/status plus session, tool and the local invocation snapshot; a repeated command never grants twice.
 - **Durable outbox and command queue:** records and unsent operations survive restarts and offline periods; replays are idempotent; a missing server does not lose data.
 - **Agent tools:** `asqie_shared_feed`, `asqie_submit_entry`, `asqie_submit_proposal`, `asqie_request_change`, `asqie_revise_change`, `asqie_cancel_change`.
 - **Settings UI** at Settings → Asqie Proactive, on the bundle page in Plugins, and in the row's Configure view.
@@ -39,7 +40,7 @@ There are no runtime dependencies and no build step.
 
 The device token is stored in **Windows DPAPI** (current user) on Windows, in the login **Keychain** on macOS when available, or in Electron safeStorage if the Host runs inside Electron main. Plain Node/CLI without an OS vault uses an owner-only 0600 file and the panel says so explicitly. The token never appears in `state.json`, configuration, logs or the repository.
 
-Available controls: auto-summarization toggle, analysis interval, **Analyze now**, **Check now**, **Pause/Resume**, **Disconnect**.
+Available controls: auto-summarization toggle, analysis interval, **Analyze now**, **Check now**, **Pause/Resume**, **Disconnect**, the live-approval toggle (“Send approvals to Asqie”, on by default) and lifetime in minutes (default 15, range 1–60). A warning states that approving from the phone sends a redacted fragment of the action (command, path, diff and arguments) to the Asqie cloud. Secret-looking values are replaced with `[скрыто]`; the rest of the fragment still leaves the machine. Disabling, pausing, being unpaired/inactive or an old server (404/405) leaves only the local DSH card.
 
 ## What leaves the machine
 
@@ -61,11 +62,19 @@ Full dialogs, runtime context, system reminders, reasoning, tool calls/results a
 
 Before any real change the agent must publish a `change_request` via `asqie_request_change` and wait for approval. A revision produces version 2 with a new hash and requires a fresh approval; old approvals do not apply. Expired or mismatched approvals never reach the agent and are acknowledged `failed`.
 
+### Live tool approvals
+
+1. The plugin listens to the public `tools/pre-execute` event (prepended), snapshots the real `name`, `arguments`, `callId`, session/agent id and `host.cwd` in memory (plus the `presentCall` label when present) and always returns `next()`. Snapshots are bounded to 128 entries / 5 minutes and removed by `tools/result`.
+2. On the public `approval/request` waterfall the listener is registered with `prepend: true`, before the stock browser answerer. It calls `next()` immediately so the local DSH card appears without delay, and only then builds the `live_approval` deterministically and creates it via `POST /device/live-approvals` (UUID v4, configured lifetime, hash over the nine fields of §5.2). Without a matching snapshot, when disabled/paused/unpaired/inactive, or after a 404/405, it simply delegates to `next()`.
+3. A local `allowed-once` / `rejected` answer is a real human decision: the waiting settles with it and a still-`pending` server record is cancelled. `unavailable` is not a refusal: while the remote card is pending, the plugin keeps waiting for its decision. `AbortSignal`, expiry and plugin stop settle safely as `cancelled` without a grant. Multiple calls wait independently.
+4. `live_approval.approve` / `live_approval.reject` inbox commands run in a separate priority queue and never wait behind long `proposal.*` / `change.*` deliveries. The plugin persists the command, acknowledges `received`, verifies fresh `/device/me` and `server_time`, active access, the local waiting, session/tool/`callId`/expiry/version/`content_hash`, then reads `GET /device/live-approvals/{id}` and matches the state. Only after a confirmed server `started` does it atomically mark the waiting as used and hand DSH exactly one outcome; `completed` is retried until success. Stale, foreign, mismatched and duplicate commands are acknowledged `failed` with a short message and never grant.
+5. Waits are never restored after a restart. The minimal `livePending` list in `state.json` is cancelled on start; late commands for it get `failed`. On stop the plugin best-effort cancels still-pending records.
+
 ## Contract coverage
 
-All device endpoints are implemented: `POST /devices/pair`, `GET /device/me`, `GET /device/projects`, `POST /device/entries`, `POST /device/proposals`, `POST /device/change-requests`, `GET/PUT /device/change-requests/{id}`, `POST …/cancel`, `GET /device/inbox` (no `wait`), `POST /device/commands/{id}/ack`, `GET /device/feed`.
+All device endpoints are implemented: `POST /devices/pair`, `GET /device/me`, `GET /device/projects`, `POST /device/entries`, `POST /device/proposals`, `POST /device/change-requests`, `GET/PUT /device/change-requests/{id}`, `POST …/cancel`, `POST /device/live-approvals`, `GET /device/live-approvals/{id}`, `POST /device/live-approvals/{id}/cancel`, `GET /device/inbox` (no `wait`), `POST /device/commands/{id}/ack` (with `received → failed` for `live_approval.*`), `GET /device/feed`.
 
-`content_hash` follows RFC 8785 JCS over exactly the eight fields of §7.1 (including `proposal_id`, `preview_markdown`, item `label/note`; absent optionals become `null`) and excludes `id`, `project_path`, `created_at`, `expires_at`, `base_version`. The contract test vector matches byte-for-byte in `test/canonical.test.mjs`.
+`content_hash` for change requests follows RFC 8785 JCS over exactly the eight fields of §7.1 (including `proposal_id`, `preview_markdown`, item `label/note`; absent optionals become `null`) and excludes `id`, `project_path`, `created_at`, `expires_at`, `base_version`. The contract test vector matches byte-for-byte in `test/canonical.test.mjs`. The live-approval hash uses exactly the nine §5.2 fields (`local_session_id`, `preview_markdown`, `project_key`, `project_title`, `reason`, `session_title`, `summary`, `title`, `tool_name`; absent titles become `null`) and excludes `id`, `project_path`, `expires_at` and server fields.
 
 ## Development
 
@@ -74,13 +83,17 @@ npm test        # canonical hash, payload validation, runtime adapter, service i
 npm run check   # syntax check every module
 ```
 
-Everything runs offline. `test/mock-server.mjs` is an in-process HTTP mock of the contract; `test/service.test.mjs` covers pairing, the outbox, replies, approvals, refusal cases, revisions, revocation, inactive access, analysis and cursors. `test/runtime.test.mjs` covers the DSH runtime adapter with a fake Cordis context. There are no dependencies; tests use built-in `node:test` and are run file-by-file so a restricted sandbox does not need test-runner child processes.
+Everything runs offline. `test/mock-server.mjs` is an in-process HTTP mock of the contract; `test/service.test.mjs` covers pairing, the outbox, replies, approvals, refusal cases, revisions, revocation, inactive access, analysis and cursors. `test/live-preview.test.mjs` covers deterministic previews, secret redaction, truncation and the live-approval hash; `test/live-events.test.mjs` covers the prepended public-event wiring with a fake Cordis context; `test/live-approval.test.mjs` covers create/approve/reject/cancel/expiry/mismatch/restart/race/multiple waitings/priority over a long delivery/unavailable/abort/lost acks/on-off against the mock API and a fake runtime. `test/runtime.test.mjs` covers the DSH runtime adapter. There are no dependencies; tests use built-in `node:test` and are run file-by-file so a restricted sandbox does not need test-runner child processes.
 
-Main modules: `index.js` (Host plugin, routes, tools wiring), `lib/api.js` (HTTP client), `lib/service.js` (pairing/outbox/inbox/analysis), `lib/runtime.js` (DSH session + LLM adapter), `lib/activity.js` (message extraction + prompt), `lib/payloads.js` / `lib/canonical.js` / `lib/projects.js`, `lib/store.js` / `lib/token-store.js`, `lib/tools.js`, `client.js` (plain browser module for the settings panel).
+Main modules: `index.js` (Host plugin, routes, tools wiring), `lib/api.js` (HTTP client), `lib/service.js` (pairing/outbox/inbox/live approvals/analysis), `lib/live-approvals.js` (snapshot → payload, redaction, deterministic preview), `lib/approval-events.js` (public Cordis event wiring with `prepend`), `lib/runtime.js` (DSH session + LLM adapter), `lib/activity.js` (message extraction + prompt), `lib/payloads.js` / `lib/canonical.js` / `lib/projects.js`, `lib/store.js` / `lib/token-store.js`, `lib/tools.js`, `client.js` (plain browser module for the settings panel).
 
 ## Known limitations
 
-- While DSH is closed the plugin does not poll or execute commands; they wait in the PWA.
+- While DSH is closed the plugin does not poll or execute commands; they wait in the PWA. Live approval waits are never restored after a restart: a still-pending server record is cancelled on start and a late command gets `failed`.
+- **Live approvals have not been verified on a real DSH Desktop 0.3.0-rc.3 in this iteration**: public event signatures were checked against the installed `dsh-user-approval`/`dsh-tools`/`cordis` package sources, and behaviour was exercised with a fake DSH runtime and the mock API. The responder order (`prepend`), the simultaneous local card and remote card, and the absence of a second `approval/decided` after a phone decision still need a live check.
+- After a phone decision the local DSH card may remain visible until the user answers it or reloads: the plugin has no public API to withdraw a pending approval request. A late click is ignored and cannot grant a second time; DSH receives exactly one outcome.
+- The waiting timer uses the server-time estimate from the latest `server_time`; the actual grant and `started` are always checked against fresh server `server_time` and `GET /device/live-approvals/{id}`. Under heavy clock skew the timer may end a wait early (fail closed, no grant).
+- Live commands live in the existing durable `state.commands` queue; their payload contains no arguments or preview. Arguments and `preview_markdown` of an active wait are never written to `state.json`.
 - A local agent turn that never ends (for example, an unanswered local approval) times out after 20 minutes; the command is then acknowledged `failed`.
 - Commands are delivered sequentially inside one plugin process; an extremely long turn in one chat delays the following commands until it ends. Fine for one owner; per-chat concurrency can be added later.
 - A delivered message carries the opaque marker `[asqie-cmd:<id>]` and the plugin persists the `delivering` phase before calling the model. After a restart during a turn, the surface is checked for that marker so the same approval is not delivered twice. A lost `started` acknowledgement is retried idempotently instead of invalidating a valid approval.

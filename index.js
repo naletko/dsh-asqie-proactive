@@ -17,6 +17,7 @@ import { AsqieService } from './lib/service.js';
 import { createAsqieTools, loadDefineTool } from './lib/tools.js';
 import { projectDescriptor, projectKeyForLabel } from './lib/projects.js';
 import { truncateChars } from './lib/contract.js';
+import { attachApprovalEvents } from './lib/approval-events.js';
 
 const ROUTE_PREFIX = '/api/asqie-proactive';
 const REQUEST_HEADER = 'x-asqie-proactive';
@@ -145,6 +146,24 @@ export function apply(ctx, _config = {}) {
 	};
 
 	try { attachTools(ctx, service, projectForAgent, appendLog); } catch (error) { appendLog(`attachTools failed: ${error?.message || error}`); }
+
+	// Live approvals: public events only. prepend keeps this pass-through ahead
+	// of the stock browser answerer, and it always calls next() so the local
+	// DSH card continues to work. The snapshot listener never changes a decision.
+	const cwdForExecution = (exec) => {
+		let cwd = typeof exec?.host?.cwd === 'string' ? exec.host.cwd : '';
+		if (!cwd) {
+			try {
+				const directory = getService(ctx, 'workingDirectory');
+				if (directory && typeof directory.get === 'function' && exec?.agent?.session) cwd = directory.get(exec.agent.session) || '';
+			} catch { /* fall through */ }
+		}
+		if (!cwd) cwd = exec?.agent?.session?.header?.cwd ?? exec?.agent?.session?.cwd ?? '';
+		return typeof cwd === 'string' ? cwd : '';
+	};
+	try {
+		ctx.effect(() => attachApprovalEvents(ctx, service, { resolveCwd: cwdForExecution }), 'asqie-proactive: live approval events');
+	} catch (error) { appendLog(`approval events unavailable: ${error?.message || error}`); }
 
 	ctx.effect(() => {
 		service.start();

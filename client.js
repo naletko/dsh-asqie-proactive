@@ -59,6 +59,16 @@ window.__ModuleLoader__.load({
 				updating: 'Обновляю…',
 				saved: 'Настройки сохранены.',
 				intervalError: 'Укажите целое число минут от 1 до 1440.',
+				liveTitle: 'Живые подтверждения инструментов',
+				liveLabel: 'Присылать подтверждения в Asqie',
+				liveMinutesLabel: 'Срок подтверждения, минут',
+				liveMinutesError: 'Укажите целое число минут от 1 до 60.',
+				liveHint: 'Предупреждение: чтобы подтвердить действие с телефона, фрагмент действия — команда, путь, diff и отредактированные аргументы — отправляется в облако Asqie. Секреты по шаблонам заменяются на [скрыто], но остальной фрагмент покидает компьютер. В DSH по-прежнему показывается локальная карточка.',
+				liveStateOn: 'Канал в Asqie включён.',
+				liveStateOff: 'Канал в Asqie выключен: подтверждения остаются только в DSH.',
+				liveStateUnavailable: 'Канал в Asqie сейчас недоступен (пауза, нет пары или активного доступа). Локальная карточка DSH работает как раньше.',
+				liveStateUnsupported: 'Сервер не поддерживает живые подтверждения (404/405). Локальная карточка DSH работает как раньше.',
+				liveWaiting: 'Ждут решения в DSH',
 				pause: 'Поставить на паузу',
 				resume: 'Возобновить',
 				checkNow: 'Проверить сейчас',
@@ -77,7 +87,7 @@ window.__ModuleLoader__.load({
 				revokedNotice: 'Устройство отключено на сервере. Привяжите его заново новым кодом из PWA.',
 				tokenMissing: 'Токен устройства не найден. Привяжите устройство заново.',
 				howItWorks: 'Что уходит на сервер',
-				howItWorksText: 'Только короткие структурированные сводки, идеи и заявки на изменение. Полные диалоги, промпты и секреты остаются локально. Автосуммаризация читает последние завершённые сообщения в ваших обычных чатах DSH, не трогая служебный контекст, вызовы инструментов и рассуждения модели; результат отправляется в time.asqie.pro.',
+				howItWorksText: 'Только короткие структурированные сводки, идеи и заявки на изменение. Полные диалоги, промпты и секреты остаются локально. Автосуммаризация читает последние завершённые сообщения в ваших обычных чатах DSH, не трогая служебный контекст, вызовы инструментов и рассуждения модели; результат отправляется в time.asqie.pro. Если включены живые подтверждения, при запросе подтверждения инструмента в облако уходит отредактированный фрагмент действия (аргументы, путь, diff).',
 				backlogNote: 'Новые чаты и изменения появляются в PWA после проверки. Устройство опрашивает сервер примерно каждые {seconds} с. Если DSH закрыт, плагин не работает; команды ждут в PWA до следующего запуска.',
 				localErrorTitle: 'Ошибки',
 				started: 'Запущено.',
@@ -137,6 +147,16 @@ window.__ModuleLoader__.load({
 				updating: 'Refreshing…',
 				saved: 'Settings saved.',
 				intervalError: 'Enter a whole number of minutes from 1 to 1440.',
+				liveTitle: 'Live tool approvals',
+				liveLabel: 'Send approvals to Asqie',
+				liveMinutesLabel: 'Approval lifetime, minutes',
+				liveMinutesError: 'Enter a whole number of minutes from 1 to 60.',
+				liveHint: 'Warning: to approve from your phone, a fragment of the action — command, path, diff and redacted arguments — is sent to the Asqie cloud. Secret-looking values are replaced with [скрыто], but the rest of the fragment leaves this computer. DSH still shows its local card.',
+				liveStateOn: 'Asqie channel is on.',
+				liveStateOff: 'Asqie channel is off: approvals stay local in DSH.',
+				liveStateUnavailable: 'Asqie channel is currently unavailable (paused, not paired or no active access). The local DSH card works as before.',
+				liveStateUnsupported: 'The server does not support live approvals (404/405). The local DSH card works as before.',
+				liveWaiting: 'Waiting for a decision in DSH',
 				pause: 'Pause',
 				resume: 'Resume',
 				checkNow: 'Check now',
@@ -155,7 +175,7 @@ window.__ModuleLoader__.load({
 				revokedNotice: 'The device was revoked on the server. Pair it again with a new code from the PWA.',
 				tokenMissing: 'The device token is missing. Pair the device again.',
 				howItWorks: 'What is sent to the server',
-				howItWorksText: 'Only short structured summaries, ideas and change requests. Full chats, prompts and secrets stay local. Auto-summarization reads recent finished messages from your ordinary DSH chats — not runtime context, tool calls or model reasoning — and sends the result to time.asqie.pro.',
+				howItWorksText: 'Only short structured summaries, ideas and change requests. Full chats, prompts and secrets stay local. Auto-summarization reads recent finished messages from your ordinary DSH chats — not runtime context, tool calls or model reasoning — and sends the result to time.asqie.pro. When live approvals are enabled, a redacted fragment of the action (arguments, path, diff) is sent to the cloud when DSH asks for approval.',
 				backlogNote: 'New chats and changes appear in the PWA after a check. The device polls the server about every {seconds} s. With DSH closed the plugin is not running; commands wait in the PWA until the next launch.',
 				localErrorTitle: 'Errors',
 				started: 'Started.',
@@ -282,6 +302,8 @@ window.__ModuleLoader__.load({
 			const [codeDraft, setCodeDraft] = useState('');
 			const [autoDraft, setAutoDraft] = useState(null);
 			const [intervalDraft, setIntervalDraft] = useState(null);
+			const [liveDraft, setLiveDraft] = useState(null);
+			const [liveMinutesDraft, setLiveMinutesDraft] = useState(null);
 			const mounted = useRef(true);
 
 			useStyles();
@@ -309,7 +331,9 @@ window.__ModuleLoader__.load({
 				if (serverDraft === null) setServerDraft(state.serverUrl || '');
 				if (autoDraft === null) setAutoDraft(state.config ? state.config.autoSummarize !== false : true);
 				if (intervalDraft === null) setIntervalDraft(state.config ? state.config.analyzeEveryMinutes : 15);
-			}, [state, serverDraft, autoDraft, intervalDraft]);
+				if (liveDraft === null) setLiveDraft(state.config ? state.config.liveApprovals !== false : true);
+				if (liveMinutesDraft === null) setLiveMinutesDraft(state.config ? (state.config.liveApprovalTtlMinutes ?? 15) : 15);
+			}, [state, serverDraft, autoDraft, intervalDraft, liveDraft, liveMinutesDraft]);
 
 			const run = async (label, action, onDone) => {
 				setBusy(label);
@@ -340,6 +364,8 @@ window.__ModuleLoader__.load({
 					setServerDraft(body.serverUrl || null);
 					setAutoDraft(null);
 					setIntervalDraft(null);
+					setLiveDraft(null);
+					setLiveMinutesDraft(null);
 					setNotice(dict.started);
 					return body;
 				});
@@ -361,7 +387,9 @@ window.__ModuleLoader__.load({
 			const commands = state && state.commands;
 			const tokenStorage = state && state.tokenStorage;
 			const canAct = paired;
-			const config = state && state.config ? state.config : { autoSummarize: true, analyzeEveryMinutes: 15, pollIntervalSeconds: 5 };
+			const config = state && state.config ? state.config : { autoSummarize: true, analyzeEveryMinutes: 15, pollIntervalSeconds: 5, liveApprovals: true, liveApprovalTtlMinutes: 15 };
+			const live = state && state.liveApprovals;
+			const liveStateText = !live ? '' : (!live.enabled ? dict.liveStateOff : live.serverUnsupported ? dict.liveStateUnsupported : live.available ? dict.liveStateOn : dict.liveStateUnavailable);
 			const pendingBusy = busy !== '';
 			const accessText = access ? (access.active ? `${dict.accessActive}${access.until ? ` ${dict.accessUntil} ${timeText(access.until, dict.never)}` : ''}` : dict.accessInactive) : '—';
 
@@ -490,12 +518,60 @@ window.__ModuleLoader__.load({
 								setServerDraft(null);
 								setAutoDraft(null);
 								setIntervalDraft(null);
+								setLiveDraft(null);
+								setLiveMinutesDraft(null);
 								return body;
 							});
 						} }, dict.disconnect)),
 					h('p', { className: 'asq-hint' }, format(dict.backlogNote, { seconds: (config && config.pollIntervalSeconds) || 5 })),
 					h('div', { className: 'asq-row' },
 						h('button', { type: 'button', className: 'asq-button', disabled: pendingBusy, onClick: () => void run('refresh', () => api('/state')) }, busy === 'refresh' ? dict.updating : dict.refresh))) : null,
+
+				paired ? h('div', { className: 'asq-card' },
+					h('h4', null, dict.liveTitle),
+					h('label', { className: 'asq-check' },
+						h('input', {
+							type: 'checkbox', checked: liveDraft === null ? config.liveApprovals !== false : liveDraft,
+							disabled: pendingBusy, onChange: (event) => { setLiveDraft(event.target.checked); setNotice(''); setError(''); },
+						}),
+						h('span', null, dict.liveLabel)),
+					h('div', { className: 'asq-inline' },
+						h('label', { className: 'asq-field', htmlFor: 'asq-live-minutes' },
+							h('span', { className: 'asq-label' }, dict.liveMinutesLabel),
+							h('input', {
+								id: 'asq-live-minutes', className: 'asq-input', type: 'number', min: 1, max: 60, step: 1,
+								value: liveMinutesDraft === null ? (config.liveApprovalTtlMinutes ?? 15) : liveMinutesDraft,
+								disabled: pendingBusy,
+								onChange: (event) => { setLiveMinutesDraft(event.target.value); setNotice(''); setError(''); },
+							})),
+						h('button', {
+							type: 'button', className: 'asq-button', disabled: pendingBusy,
+							onClick: () => {
+								const raw = liveMinutesDraft === null ? (config.liveApprovalTtlMinutes ?? 15) : liveMinutesDraft;
+								const minutes = Number(raw);
+								if (String(raw).trim() === '' || !Number.isInteger(minutes) || minutes < 1 || minutes > 60) {
+									setNotice('');
+									setError(dict.liveMinutesError);
+									return;
+								}
+								void run('saveLive', async () => {
+									const body = await api('/config', {
+										method: 'POST',
+										body: JSON.stringify({
+											liveApprovals: liveDraft === null ? config.liveApprovals !== false : liveDraft,
+											liveApprovalTtlMinutes: minutes,
+										}),
+									});
+									setLiveDraft(body.config ? body.config.liveApprovals !== false : liveDraft);
+									setLiveMinutesDraft(body.config ? body.config.liveApprovalTtlMinutes : liveMinutesDraft);
+									setNotice(dict.saved);
+									return body;
+								});
+							},
+						}, busy === 'saveLive' ? dict.saving : dict.save)),
+					h('p', { className: 'asq-hint' }, dict.liveHint),
+					liveStateText ? h('p', { className: 'asq-hint' }, liveStateText) : null,
+					live && live.waiting ? h('p', { className: 'asq-hint' }, `${dict.liveWaiting}: ${live.waiting}`) : null) : null,
 
 				notice ? h('p', { className: 'asq-ok', role: 'status' }, notice) : null,
 				error ? h('p', { className: 'asq-error', role: 'alert' }, error) : null,

@@ -30,11 +30,14 @@ Live check (when a DSH window and permission are available): install the folder 
 
 - `index.js` — apply(), service inject list, local HTTP routes `/api/asqie-proactive/*`, tool registration, `plugin.log`.
 - `lib/api.js` — HTTP client, `AsqieApiError` with status/code/retryAfterMs.
-- `lib/service.js` — pairing/config summary, heartbeat, outbox flush, inbox poll, ack state machine (`advanceCommand`), `_executeCommand`, `_validateApprove`, analysis (`analyze`).
+- `lib/service.js` — pairing/config summary, heartbeat, outbox flush, inbox poll, ack state machine (`advanceCommand`), `_executeCommand`, `_validateApprove`, live-approval snapshots/waitings and the priority `advanceLiveCommand` path, analysis (`analyze`).
+- `lib/live-approvals.js` — deterministic preview/redaction/hash builder for `live_approval`; never touches the real arguments or the network.
+- `lib/approval-events.js` — public Cordis wiring: `tools/pre-execute` snapshot (always `next()`), `tools/result` cleanup, prepended `approval/request` pass-through.
 - `lib/runtime.js` — DSH adapter.
 - `lib/activity.js` — message extraction and prompt builder/parser.
 - `lib/payloads.js` + `lib/canonical.js` + `lib/contract.js` + `lib/projects.js` — validation/hash/limits/project keys.
 - `lib/store.js`, `lib/token-store.js` — durable state and secret storage.
 - `lib/tools.js` — the six agent tools.
 - `client.js` — bilingual settings panel registered in plugins.bundle.config, plugins.row.config and settings.section.
-- `test/` — see `npm test`; `test/mock-server.mjs` is a helper, not a test file.
+- `test/` — see `npm test`; `test/mock-server.mjs` is a helper, not a test file. Live-approval suites: `test/live-preview.test.mjs`, `test/live-events.test.mjs`, `test/live-approval.test.mjs`.
+- Live approvals are an extra channel: keep the local DSH card by calling `next()`, use only public events, keep arguments/preview in memory, and persist only the minimal `state.livePending` id list. A live command gets `failed` unless fresh server state, local waiting and snapshot all match.

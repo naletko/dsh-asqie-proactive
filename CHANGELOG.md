@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 — 2026-12-17
+
+- New independent `live_approval` entity: the plugin mirrors DSH's own tool-approval prompt into Asqie without replacing the local DSH card. Decisions from the PWA arrive as `live_approval.approve` / `live_approval.reject` and return `allowed-once` / `rejected` to the exact waiting tool call.
+- Public Cordis events only: `tools/pre-execute` snapshots the real arguments in memory (bounded to 128 items / 5 minutes, cleaned on `tools/result`), `approval/request` is registered with `prepend: true` and always calls `next()` immediately, before any preview or network work.
+- Deterministic card text from the actual call arguments: command + cwd, file path + content/edit fragments, patch files, URL/queries, or redacted JSON for unknown tools. Secrets (Authorization/Cookie/token/password/*_secret/api_key/private keys, Bearer/Basic, URL credentials, key=value, CLI flags, connection strings, PowerShell `$env:`) become `[скрыто]`; truncation always carries an explicit note and the preview is capped at 16000 characters.
+- New device APIs: `POST /device/live-approvals`, `GET /device/live-approvals/{id}`, `POST /device/live-approvals/{id}/cancel`; separate canonical hash over the nine §5.2 fields.
+- Live commands run in a priority drain independent of the sequential chat-delivery drain. They are persisted before `received`, validated against fresh `/device/me`, `server_time`, the local waiting snapshot, server status/version/hash/expiry/session/tool, acknowledged `started` only after that, atomically claimed once, and `completed` is retried until success. Stale/foreign/mismatched/duplicate commands get `failed` with a short safe message.
+- Race handling for local answer, remote decision, abort, expiry and stop: one atomic transition per `id`, `unavailable` is not a refusal, concurrent waitings are independent. Pending remote records are cancelled after a local decision/abort/expiry/stop; a minimal `livePending` id list (no arguments/preview/token) is cancelled on the next start and late commands for it fail.
+- Settings: «Присылать подтверждения в Asqie» (on by default), lifetime 1–60 minutes (default 15), and a warning that the redacted action fragment leaves the machine. Disabled/paused/unpaired/inactive/404/405 simply pass through to the local card.
+- Tests: new preview/redaction/hash suite, event-wiring `prepend` suite and a fake-runtime + mock-server live approval integration suite (create/approve/reject/cancel/expiry/mismatch/restart/race/multiple waitings/priority over a long delivery/unavailable/abort/lost acks/secrets/on-off).
+- Version 0.2.0; compatibility/engines unchanged. Live DSH Desktop 0.3.0-rc.3 verification is still pending (event signatures were checked against the installed package sources; behaviour was exercised with a fake runtime).
+
 ## 0.1.1 — 2026-12-16
 
 - Tolerant parsing of the local summarizer answer: markdown fences and prose around JSON, balanced objects (braces/escaped quotes inside strings), trailing commas, nested objects and several candidate objects.
