@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — 2026-12-17
+
+- New independent `user_question` entity for free-text agent questions (`ask_user_question`): public `user-questions/request` listener with `prepend`/`global`, immediate `next()` for the local DSH card, in-memory question snapshots, optional project/session context from `tools/pre-execute`.
+- Strict normalized question shape (`header`/`detail` null, `options` with `description` null, `multiSelect` false, no `intent`), server limits enforced locally (too large/invalid → local-only), deterministic title and five-field canonical content hash.
+- Device APIs: `POST /device/user-questions`, `GET /device/user-questions/{id}`, `POST /device/user-questions/{id}/cancel`; `user_question.answer` handled by the same priority drain as live approvals, never blocked by long chat deliveries.
+- Answer validation (exactly one item per question id; selected array; optional custom; skip preserved), fresh `/device/me`/`server_time`, local waiting + session + version + content_hash + expiry + project checks, server `GET` (`answered`, version/hash/expiry/device) before confirmed `started`, atomic claim, one `{answers}` return into DSH, then retried `completed`. Stale/foreign/mismatched/late/duplicate commands get `failed`.
+- Local-vs-remote race, local `NO_PROVIDER` fallback to remote, abort with `signal.reason`, expiry fail-closed, stop/restart best-effort cancel, multiple simultaneous questions and privacy separation: question snapshots/answers are memory-only, `state.userQuestionsPending` keeps only `id/local_session_id/expires_at`, persisted command payload has `answers` stripped.
+- Settings: «Присылать вопросы агента в Asqie» (`userQuestions`, on by default), privacy warning; disabled/paused/unpaired/inactive/404/405 pass through to the local card. No separate TTL setting (server assigns `expires_at`).
+- Tests: new unit suite (`test/user-questions.test.mjs`), integration suite (`test/user-questions-integration.test.mjs`), extended event-wiring suite and mock API; READMEs updated. Version 0.3.0; `engines.dsh`/compatibility unchanged. Real DSH Desktop 0.3.0-rc.3 verification is still pending; timed continued late answers are not supported.
+
 ## 0.2.0 — 2026-12-17
 
 - New independent `live_approval` entity: the plugin mirrors DSH's own tool-approval prompt into Asqie without replacing the local DSH card. Decisions from the PWA arrive as `live_approval.approve` / `live_approval.reject` and return `allowed-once` / `rejected` to the exact waiting tool call.

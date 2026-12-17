@@ -69,6 +69,14 @@ window.__ModuleLoader__.load({
 				liveStateUnavailable: 'Канал в Asqie сейчас недоступен (пауза, нет пары или активного доступа). Локальная карточка DSH работает как раньше.',
 				liveStateUnsupported: 'Сервер не поддерживает живые подтверждения (404/405). Локальная карточка DSH работает как раньше.',
 				liveWaiting: 'Ждут решения в DSH',
+				questionsTitle: 'Вопросы агента',
+				questionsLabel: 'Присылать вопросы агента в Asqie',
+				questionsHint: 'Предупреждение: когда DSH задаёт вопрос через ask_user_question, текст вопросов, варианты ответов и ваш ответ отправляются в облако Asqie. Секреты здесь не редактируются — не задавайте вопросы с секретами, если не хотите отправить их в облако. В DSH по-прежнему показывается локальная карточка.',
+				questionsStateOn: 'Канал вопросов в Asqie включён.',
+				questionsStateOff: 'Канал вопросов в Asqie выключен: вопросы остаются только в DSH.',
+				questionsStateUnavailable: 'Канал вопросов в Asqie сейчас недоступен (пауза, нет пары или активного доступа). Локальная карточка DSH работает как раньше.',
+				questionsStateUnsupported: 'Сервер не поддерживает вопросы агента (404/405). Локальная карточка DSH работает как раньше.',
+				questionsWaiting: 'Ждут ответа в DSH',
 				pause: 'Поставить на паузу',
 				resume: 'Возобновить',
 				checkNow: 'Проверить сейчас',
@@ -87,7 +95,7 @@ window.__ModuleLoader__.load({
 				revokedNotice: 'Устройство отключено на сервере. Привяжите его заново новым кодом из PWA.',
 				tokenMissing: 'Токен устройства не найден. Привяжите устройство заново.',
 				howItWorks: 'Что уходит на сервер',
-				howItWorksText: 'Только короткие структурированные сводки, идеи и заявки на изменение. Полные диалоги, промпты и секреты остаются локально. Автосуммаризация читает последние завершённые сообщения в ваших обычных чатах DSH, не трогая служебный контекст, вызовы инструментов и рассуждения модели; результат отправляется в time.asqie.pro. Если включены живые подтверждения, при запросе подтверждения инструмента в облако уходит отредактированный фрагмент действия (аргументы, путь, diff).',
+				howItWorksText: 'Только короткие структурированные сводки, идеи и заявки на изменение. Полные диалоги, промпты и секреты остаются локально. Автосуммаризация читает последние завершённые сообщения в ваших обычных чатах DSH, не трогая служебный контекст, вызовы инструментов и рассуждения модели; результат отправляется в time.asqie.pro. Если включены живые подтверждения, при запросе подтверждения инструмента в облако уходит отредактированный фрагмент действия (аргументы, путь, diff). Если включены вопросы агента, в облако уходят текст вопросов, варианты ответов и ваш ответ.',
 				backlogNote: 'Новые чаты и изменения появляются в PWA после проверки. Устройство опрашивает сервер примерно каждые {seconds} с. Если DSH закрыт, плагин не работает; команды ждут в PWA до следующего запуска.',
 				localErrorTitle: 'Ошибки',
 				started: 'Запущено.',
@@ -157,6 +165,14 @@ window.__ModuleLoader__.load({
 				liveStateUnavailable: 'Asqie channel is currently unavailable (paused, not paired or no active access). The local DSH card works as before.',
 				liveStateUnsupported: 'The server does not support live approvals (404/405). The local DSH card works as before.',
 				liveWaiting: 'Waiting for a decision in DSH',
+				questionsTitle: 'Agent questions',
+				questionsLabel: 'Send agent questions to Asqie',
+				questionsHint: 'Warning: when DSH asks through ask_user_question, the question text, answer options and your answer are sent to the Asqie cloud. Secrets are not redacted here — do not ask questions containing secrets if you do not want them sent to the cloud. DSH still shows its local card.',
+				questionsStateOn: 'Asqie question channel is on.',
+				questionsStateOff: 'Asqie question channel is off: questions stay local in DSH.',
+				questionsStateUnavailable: 'Asqie question channel is currently unavailable (paused, not paired or no active access). The local DSH card works as before.',
+				questionsStateUnsupported: 'The server does not support agent questions (404/405). The local DSH card works as before.',
+				questionsWaiting: 'Waiting for an answer in DSH',
 				pause: 'Pause',
 				resume: 'Resume',
 				checkNow: 'Check now',
@@ -175,7 +191,7 @@ window.__ModuleLoader__.load({
 				revokedNotice: 'The device was revoked on the server. Pair it again with a new code from the PWA.',
 				tokenMissing: 'The device token is missing. Pair the device again.',
 				howItWorks: 'What is sent to the server',
-				howItWorksText: 'Only short structured summaries, ideas and change requests. Full chats, prompts and secrets stay local. Auto-summarization reads recent finished messages from your ordinary DSH chats — not runtime context, tool calls or model reasoning — and sends the result to time.asqie.pro. When live approvals are enabled, a redacted fragment of the action (arguments, path, diff) is sent to the cloud when DSH asks for approval.',
+				howItWorksText: 'Only short structured summaries, ideas and change requests. Full chats, prompts and secrets stay local. Auto-summarization reads recent finished messages from your ordinary DSH chats — not runtime context, tool calls or model reasoning — and sends the result to time.asqie.pro. When live approvals are enabled, a redacted fragment of the action (arguments, path, diff) is sent to the cloud when DSH asks for approval. When agent questions are enabled, the question text, options and your answer are sent to the cloud.',
 				backlogNote: 'New chats and changes appear in the PWA after a check. The device polls the server about every {seconds} s. With DSH closed the plugin is not running; commands wait in the PWA until the next launch.',
 				localErrorTitle: 'Errors',
 				started: 'Started.',
@@ -304,6 +320,7 @@ window.__ModuleLoader__.load({
 			const [intervalDraft, setIntervalDraft] = useState(null);
 			const [liveDraft, setLiveDraft] = useState(null);
 			const [liveMinutesDraft, setLiveMinutesDraft] = useState(null);
+			const [questionsDraft, setQuestionsDraft] = useState(null);
 			const mounted = useRef(true);
 
 			useStyles();
@@ -333,7 +350,8 @@ window.__ModuleLoader__.load({
 				if (intervalDraft === null) setIntervalDraft(state.config ? state.config.analyzeEveryMinutes : 15);
 				if (liveDraft === null) setLiveDraft(state.config ? state.config.liveApprovals !== false : true);
 				if (liveMinutesDraft === null) setLiveMinutesDraft(state.config ? (state.config.liveApprovalTtlMinutes ?? 15) : 15);
-			}, [state, serverDraft, autoDraft, intervalDraft, liveDraft, liveMinutesDraft]);
+				if (questionsDraft === null) setQuestionsDraft(state.config ? state.config.userQuestions !== false : true);
+			}, [state, serverDraft, autoDraft, intervalDraft, liveDraft, liveMinutesDraft, questionsDraft]);
 
 			const run = async (label, action, onDone) => {
 				setBusy(label);
@@ -366,6 +384,7 @@ window.__ModuleLoader__.load({
 					setIntervalDraft(null);
 					setLiveDraft(null);
 					setLiveMinutesDraft(null);
+					setQuestionsDraft(null);
 					setNotice(dict.started);
 					return body;
 				});
@@ -387,9 +406,11 @@ window.__ModuleLoader__.load({
 			const commands = state && state.commands;
 			const tokenStorage = state && state.tokenStorage;
 			const canAct = paired;
-			const config = state && state.config ? state.config : { autoSummarize: true, analyzeEveryMinutes: 15, pollIntervalSeconds: 5, liveApprovals: true, liveApprovalTtlMinutes: 15 };
+			const config = state && state.config ? state.config : { autoSummarize: true, analyzeEveryMinutes: 15, pollIntervalSeconds: 5, liveApprovals: true, liveApprovalTtlMinutes: 15, userQuestions: true };
 			const live = state && state.liveApprovals;
 			const liveStateText = !live ? '' : (!live.enabled ? dict.liveStateOff : live.serverUnsupported ? dict.liveStateUnsupported : live.available ? dict.liveStateOn : dict.liveStateUnavailable);
+			const questions = state && state.userQuestions;
+			const questionsStateText = !questions ? '' : (!questions.enabled ? dict.questionsStateOff : questions.serverUnsupported ? dict.questionsStateUnsupported : questions.available ? dict.questionsStateOn : dict.questionsStateUnavailable);
 			const pendingBusy = busy !== '';
 			const accessText = access ? (access.active ? `${dict.accessActive}${access.until ? ` ${dict.accessUntil} ${timeText(access.until, dict.never)}` : ''}` : dict.accessInactive) : '—';
 
@@ -520,6 +541,7 @@ window.__ModuleLoader__.load({
 								setIntervalDraft(null);
 								setLiveDraft(null);
 								setLiveMinutesDraft(null);
+								setQuestionsDraft(null);
 								return body;
 							});
 						} }, dict.disconnect)),
@@ -572,6 +594,33 @@ window.__ModuleLoader__.load({
 					h('p', { className: 'asq-hint' }, dict.liveHint),
 					liveStateText ? h('p', { className: 'asq-hint' }, liveStateText) : null,
 					live && live.waiting ? h('p', { className: 'asq-hint' }, `${dict.liveWaiting}: ${live.waiting}`) : null) : null,
+
+				paired ? h('div', { className: 'asq-card' },
+					h('h4', null, dict.questionsTitle),
+					h('label', { className: 'asq-check' },
+						h('input', {
+							type: 'checkbox', checked: questionsDraft === null ? config.userQuestions !== false : questionsDraft,
+							disabled: pendingBusy, onChange: (event) => { setQuestionsDraft(event.target.checked); setNotice(''); setError(''); },
+						}),
+						h('span', null, dict.questionsLabel)),
+					h('div', { className: 'asq-row' },
+						h('button', {
+							type: 'button', className: 'asq-button', disabled: pendingBusy,
+							onClick: () => {
+								void run('saveQuestions', async () => {
+									const body = await api('/config', {
+										method: 'POST',
+										body: JSON.stringify({ userQuestions: questionsDraft === null ? config.userQuestions !== false : questionsDraft }),
+									});
+									setQuestionsDraft(body.config ? body.config.userQuestions !== false : questionsDraft);
+									setNotice(dict.saved);
+									return body;
+								});
+							},
+						}, busy === 'saveQuestions' ? dict.saving : dict.save)),
+					h('p', { className: 'asq-hint' }, dict.questionsHint),
+					questionsStateText ? h('p', { className: 'asq-hint' }, questionsStateText) : null,
+					questions && questions.waiting ? h('p', { className: 'asq-hint' }, `${dict.questionsWaiting}: ${questions.waiting}`) : null) : null,
 
 				notice ? h('p', { className: 'asq-ok', role: 'status' }, notice) : null,
 				error ? h('p', { className: 'asq-error', role: 'alert' }, error) : null,

@@ -6,7 +6,8 @@
  */
 import http from 'node:http';
 import { randomUUID, randomBytes } from 'node:crypto';
-import { computeContentHash, computeLiveApprovalHash } from '../lib/canonical.js';
+import { computeContentHash, computeLiveApprovalHash, computeUserQuestionHash } from '../lib/canonical.js';
+import { normalizeUserQuestions } from '../lib/user-questions.js';
 
 const PREFIX = '/api/proactive/v1';
 
@@ -42,6 +43,7 @@ export class MockAsqieServer {
 		this.proposals = new Map();
 		this.changeRequests = new Map();
 		this.liveApprovals = new Map();
+		this.userQuestions = new Map();
 		this.projects = new Map();
 		this.commands = new Map();
 		this.pushEvents = [];
@@ -244,6 +246,64 @@ export class MockAsqieServer {
 		return { status: 200, body: { live_approval: la, command_id: command.id, server_time: nowIso } };
 	}
 
+	/** Current user_question object (tests read it directly). */
+	getUserQuestion(id) {
+		return this.userQuestions.get(`${this.workspace.id}:${id}`)?.current ?? null;
+	}
+
+	#userQuestionRecord(device, id) {
+		const record = this.userQuestions.get(`${device.workspaceId}:${id}`);
+		return record && record.deviceId === device.id ? record : null;
+	}
+
+	#userQuestionLazyExpire(record) {
+		if (!record) return;
+		const uq = record.current;
+		if (uq.status !== 'pending') return;
+		const expiresMs = Date.parse(uq.expires_at);
+		if (Number.isFinite(expiresMs) && expiresMs <= this.now()) {
+			uq.status = 'expired'; uq.updated_at = iso(this.now()); uq.resolved_at = iso(this.now());
+		}
+	}
+
+	/** Simulate the PWA answers endpoint for a user question. */
+	answerUserQuestion(questionId, { version, content_hash, answers } = {}) {
+		const record = this.userQuestions.get(`${this.workspace.id}:${questionId}`);
+		if (!record) return { status: 404, body: failure('not_found', 'User question not found') };
+		this.#userQuestionLazyExpire(record);
+		const uq = record.current;
+		const answersJson = JSON.stringify(answers);
+		if (uq.status === 'answered') {
+			if (Number(version) === Number(uq.version) && content_hash === uq.content_hash && answersJson === JSON.stringify(uq.last_answers)) {
+				return { status: 200, body: { user_question: uq, command_id: uq.last_command_id, server_time: iso(this.now()) } };
+			}
+			return { status: 409, body: { ...failure('already_answered', 'Already answered'), user_question: uq } };
+		}
+		if (uq.status === 'expired') return { status: 409, body: { ...failure('expired', 'User question expired'), user_question: uq } };
+		if (uq.status !== 'pending') return { status: 409, body: { ...failure('already_answered', 'Not pending'), user_question: uq } };
+		if (Number(version) !== Number(uq.version) || content_hash !== uq.content_hash) {
+			return { status: 409, body: { ...failure('version_conflict', 'Version or hash mismatch'), user_question: uq } };
+		}
+		if (!Array.isArray(answers)) return { status: 422, body: failure('validation_error', 'answers must be an array') };
+		const nowIso = iso(this.now());
+		const answerId = randomUUID();
+		uq.status = 'answered';
+		uq.delivery_status = 'queued';
+		uq.updated_at = nowIso;
+		uq.answered_at = nowIso;
+		uq.answer_id = answerId;
+		uq.last_answers = structuredClone(answers);
+		const command = this.createCommand(record.deviceId, 'user_question.answer', {
+			user_question_id: uq.id, version: uq.version, content_hash: uq.content_hash, answer_id: answerId,
+			expires_at: uq.expires_at, answers: structuredClone(answers), local_session_id: uq.local_session_id,
+			project: null,
+			local_project: { project_key: uq.project_key, project_title: uq.project_title ?? null, project_path: uq.project_path ?? null },
+		});
+		uq.last_command_id = command.id;
+		record.answers = structuredClone(answers);
+		return { status: 200, body: { user_question: uq, command_id: command.id, server_time: nowIso } };
+	}
+
 	#refreshProposalStatus(command) {
 		const proposalId = command.payload?.proposal_id;
 		if (!proposalId) return;
@@ -320,6 +380,13 @@ export class MockAsqieServer {
 				const commands = [...this.commands.values()]
 					.filter((c) => c.deviceId === device.id && ['queued', 'delivered'].includes(c.status))
 					.filter((c) => {
+						if (c.type === 'user_question.answer') {
+							const record = this.userQuestions.get(`${workspaceId}:${c.payload?.user_question_id}`);
+							this.#userQuestionLazyExpire(record);
+							const uq = record?.current;
+							if (!uq) return false;
+							return uq.status === 'answered' && ['queued', 'started'].includes(uq.delivery_status);
+						}
 						if (c.type !== 'live_approval.approve' && c.type !== 'live_approval.reject') return true;
 						const record = this.liveApprovals.get(`${workspaceId}:${c.payload?.live_approval_id}`);
 						this.#liveLazyExpire(record);
@@ -334,6 +401,68 @@ export class MockAsqieServer {
 					commands: commands.map((c) => ({ id: c.id, type: c.type, created_at: c.createdAt, payload: c.payload })),
 					server_time: iso(this.now()),
 				});
+			}
+			if (method === 'POST' && pathname === '/device/user-questions') {
+				const bad = (fields) => json(res, 422, failure('validation_error', 'Invalid user question', fields));
+				if (typeof body.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.id)) return bad({ id: 'Expected UUID v4' });
+				for (const field of ['project_key', 'local_session_id', 'tool_name', 'title']) {
+					if (typeof body[field] !== 'string' || body[field].trim() === '') return bad({ [field]: 'Required non-empty string' });
+				}
+				let questions;
+				try { questions = normalizeUserQuestions(body.questions); }
+				catch (error) { return bad({ questions: error.message }); }
+				const computed = computeUserQuestionHash({ ...body, questions });
+				if (computed !== body.content_hash) return bad({ content_hash: 'Computed hash differs' });
+				const key = `${workspaceId}:${body.id}`;
+				const existing = this.userQuestions.get(key);
+				if (existing) {
+					if (existing.current.content_hash === computed) {
+						this.#userQuestionLazyExpire(existing);
+						return json(res, 200, { user_question: existing.current });
+					}
+					return json(res, 409, failure('version_conflict', 'Same id, different content'));
+				}
+				const nowMs = this.now();
+				let expiresMs;
+				if (body.expires_at !== undefined) {
+					if (typeof body.expires_at !== 'string' || !Number.isFinite(Date.parse(body.expires_at))) return bad({ expires_at: 'Expected ISO date' });
+					expiresMs = Date.parse(body.expires_at);
+					if (expiresMs <= nowMs || expiresMs > nowMs + 60 * 60_000) return bad({ expires_at: 'Must be in the future and within 60 minutes' });
+				} else expiresMs = nowMs + 60 * 60_000;
+				const nowIso = iso(nowMs);
+				const current = {
+					id: body.id, project_key: body.project_key,
+					project_title: body.project_title ?? null, project_path: body.project_path ?? null,
+					local_session_id: body.local_session_id, session_title: body.session_title ?? null,
+					tool_name: body.tool_name, title: body.title, questions, content_hash: computed,
+					version: 1, status: 'pending', delivery_status: null, delivery_message: null,
+					received_at: nowIso, updated_at: nowIso, answered_at: null, resolved_at: null,
+					expires_at: iso(expiresMs), device_id: device.id, deviceId: device.id, last_answers: null, last_command_id: null,
+				};
+				this.userQuestions.set(key, { id: body.id, deviceId: device.id, current, answers: null });
+				this.#touchProject(device, body);
+				this.pushEvents.push({ type: 'user_question.created', id: body.id });
+				return json(res, 201, { user_question: current });
+			}
+			const uqCancelMatch = /^\/device\/user-questions\/([^/]+)\/cancel$/.exec(pathname);
+			if (uqCancelMatch && method === 'POST') {
+				const record = this.#userQuestionRecord(device, decodeURIComponent(uqCancelMatch[1]));
+				if (!record) return json(res, 404, failure('not_found', 'User question not found'));
+				this.#userQuestionLazyExpire(record);
+				const uq = record.current;
+				if (uq.status === 'cancelled') return json(res, 200, { user_question: uq });
+				if (uq.status === 'expired') return json(res, 409, failure('expired', 'User question expired'));
+				if (uq.status === 'answered') return json(res, 409, failure('already_answered', 'Already answered'));
+				if (uq.status !== 'pending') return json(res, 409, failure('invalid_state', `User question is ${uq.status}`));
+				uq.status = 'cancelled'; uq.updated_at = iso(this.now()); uq.resolved_at = iso(this.now());
+				return json(res, 200, { user_question: uq });
+			}
+			const uqGetMatch = /^\/device\/user-questions\/([^/]+)$/.exec(pathname);
+			if (uqGetMatch && method === 'GET') {
+				const record = this.#userQuestionRecord(device, decodeURIComponent(uqGetMatch[1]));
+				if (!record) return json(res, 404, failure('not_found', 'User question not found'));
+				this.#userQuestionLazyExpire(record);
+				return json(res, 200, { user_question: record.current });
 			}
 			if (method === 'POST' && pathname === '/device/live-approvals') {
 				const bad = (fields) => json(res, 422, failure('validation_error', 'Invalid live approval', fields));
@@ -428,6 +557,26 @@ export class MockAsqieServer {
 						} else if (la.status === 'rejected') {
 							la.delivery_status = 'failed'; la.resolved_at = iso(this.now());
 						}
+					}
+				}
+				const isUserQuestionCommand = command.type === 'user_question.answer';
+				if (isUserQuestionCommand) {
+					const uqId = command.payload?.user_question_id;
+					const record = this.userQuestions.get(`${workspaceId}:${uqId}`);
+					this.#userQuestionLazyExpire(record);
+					const uq = record?.current;
+					if (!uq && next !== 'failed' && next !== 'received') return json(res, 409, failure('invalid_state', 'User question not found'));
+					if (uq && next === 'started') {
+						if (!Number.isFinite(Date.parse(command.payload.expires_at)) || Date.parse(command.payload.expires_at) <= this.now()) return json(res, 409, failure('expired', 'User question expired'));
+						if (uq.status !== 'answered') return json(res, uq.status === 'expired' ? 409 : 409, failure(uq.status === 'expired' ? 'expired' : 'invalid_state', `User question is ${uq.status}`));
+						if (uq.content_hash !== command.payload.content_hash || Number(uq.version) !== Number(command.payload.version)) return json(res, 409, failure('invalid_state', 'User question version or hash mismatch'));
+						uq.delivery_status = 'started'; uq.updated_at = iso(this.now());
+					} else if (uq && next === 'completed') {
+						if (uq.status !== 'answered') return json(res, 409, failure('invalid_state', `User question is ${uq.status}`));
+						uq.delivery_status = 'delivered'; uq.updated_at = iso(this.now()); uq.resolved_at = iso(this.now());
+					} else if (uq && next === 'failed') {
+						uq.delivery_message = body.message ?? null; uq.updated_at = iso(this.now());
+						if (uq.status === 'answered' && uq.delivery_status !== 'delivered') { uq.delivery_status = 'failed'; uq.resolved_at = iso(this.now()); }
 					}
 				}
 				command.status = next;

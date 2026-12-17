@@ -32,12 +32,14 @@ Live check (when a DSH window and permission are available): install the folder 
 - `lib/api.js` — HTTP client, `AsqieApiError` with status/code/retryAfterMs.
 - `lib/service.js` — pairing/config summary, heartbeat, outbox flush, inbox poll, ack state machine (`advanceCommand`), `_executeCommand`, `_validateApprove`, live-approval snapshots/waitings and the priority `advanceLiveCommand` path, analysis (`analyze`).
 - `lib/live-approvals.js` — deterministic preview/redaction/hash builder for `live_approval`; never touches the real arguments or the network.
-- `lib/approval-events.js` — public Cordis wiring: `tools/pre-execute` snapshot (always `next()`), `tools/result` cleanup, prepended `approval/request` pass-through.
+- `lib/user-questions.js` — normalization/limits/title and five-field hash for `user_question` plus answer-batch validation.
+- `lib/approval-events.js` — public Cordis wiring: `tools/pre-execute` snapshot (always `next()`), `tools/result` cleanup, prepended `approval/request` and `user-questions/request` pass-throughs.
 - `lib/runtime.js` — DSH adapter.
 - `lib/activity.js` — message extraction and prompt builder/parser.
 - `lib/payloads.js` + `lib/canonical.js` + `lib/contract.js` + `lib/projects.js` — validation/hash/limits/project keys.
 - `lib/store.js`, `lib/token-store.js` — durable state and secret storage.
 - `lib/tools.js` — the six agent tools.
 - `client.js` — bilingual settings panel registered in plugins.bundle.config, plugins.row.config and settings.section.
-- `test/` — see `npm test`; `test/mock-server.mjs` is a helper, not a test file. Live-approval suites: `test/live-preview.test.mjs`, `test/live-events.test.mjs`, `test/live-approval.test.mjs`.
+- `test/` — see `npm test`; `test/mock-server.mjs` is a helper, not a test file. Live-approval suites: `test/live-preview.test.mjs`, `test/live-events.test.mjs`, `test/live-approval.test.mjs`. User-question suites: `test/user-questions.test.mjs`, `test/user-questions-integration.test.mjs`.
 - Live approvals are an extra channel: keep the local DSH card by calling `next()`, use only public events, keep arguments/preview in memory, and persist only the minimal `state.livePending` id list. A live command gets `failed` unless fresh server state, local waiting and snapshot all match.
+- User questions follow the same pattern on `user-questions/request`: never upload questions with `intent`, never persist question/answer text (`state.userQuestionsPending` holds only id/session/expiry; incoming command answers are cached in memory and stripped from state), and treat local rejection `NO_PROVIDER` as “keep waiting for the phone”, not as a refusal. Timed/continued late answers are out of scope.
