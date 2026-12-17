@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 — 2026-12-17
+
+- A phone answer/decision now also ends the local DSH Web card for both user questions and live tool approvals. The downstream local answerer receives a derived per-request AbortSignal; settling the remote outcome aborts only that local waterfall, so the built-in composer removes its stale card while the real tool-call signal stays alive. Late local submission is still ignored.
+- Regression tests assert the derived signal is aborted on a phone answer/decision and the original tool signal is not.
+
 ## 0.3.1 — 2026-12-17
 
 - Every device API request now sends `X-Plugin-Version`; the backend updates the device's `plugin_version` from it. After a plugin update the device list no longer shows the old pairing version (no disconnect/re-pair needed for a version refresh).

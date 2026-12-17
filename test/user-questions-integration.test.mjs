@@ -818,3 +818,33 @@ test('user question: snapshot matching accepts the legacy tool spelling (multi_s
 	await settlePriority(env.service);
 	assert.deepEqual(await promise, { answers });
 });
+
+test('user question: a phone answer aborts the local DSH card signal without aborting the tool signal', async (t) => {
+	const env = await setup(t);
+	const local = deferred();
+	captureQuestion(env.service);
+	const outer = new AbortController();
+	let localSignal = null;
+	const request = { questions: QUESTIONS, agent: { id: 'session-1' }, signal: outer.signal };
+	const promise = env.service.handleUserQuestionRequest(request, () => {
+		// Cordis dispatches downstream listeners with the same request object;
+		// the temporary derived signal is installed while next() runs.
+		localSignal = request.signal;
+		return local.promise;
+	});
+	await waitQuestionReady(env, 1);
+	assert.ok(localSignal, 'the local DSH card must receive a signal');
+	assert.notEqual(localSignal, outer.signal, 'the local card gets a derived signal, not the tool signal');
+	assert.equal(localSignal.aborted, false);
+	const id = [...env.server.userQuestions.values()][0].id;
+	const uq = env.server.getUserQuestion(id);
+	const answers = [{ id: 'q1', selected: ['Точный'] }, { id: 'q2', selected: ['Тесты'] }];
+	assert.equal(env.server.answerUserQuestion(id, {
+		version: uq.version, content_hash: uq.content_hash, answers,
+	}).status, 200);
+	await env.service.pollInbox();
+	await settlePriority(env.service);
+	assert.deepEqual(await promise, { answers });
+	assert.equal(localSignal.aborted, true, 'the stale local card waterfall is cancelled');
+	assert.equal(outer.signal.aborted, false, 'the real tool call signal remains alive');
+});

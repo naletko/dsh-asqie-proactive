@@ -1,6 +1,6 @@
 {
   "name": "dsh-asqie-proactive",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Asqie Proactive for DeepSeek Harness: sends work summaries and ideas to time.asqie.pro, mirrors live tool approvals and agent questions to the phone, and brings decisions back into the exact DSH chat and call.",
   "license": "MIT",
   "author": "Asqie",

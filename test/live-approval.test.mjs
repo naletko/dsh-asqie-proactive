@@ -744,3 +744,32 @@ test('live: tool snapshots are bounded by count and age and are removed after th
 	assert.equal(env.service.liveSnapshots.size, 1);
 	assert.equal(env.service.liveSnapshots.has('session-1\u0000fresh'), true);
 });
+
+test('live: a remote decision aborts the local approval-card signal but not the tool signal', async (t) => {
+	const env = await setup(t);
+	const local = deferred();
+	capture(env.service);
+	const outer = new AbortController();
+	let localSignal = null;
+	const request = {
+		agent: { id: 'session-1' }, toolName: 'pwsh', callId: 'call-1',
+		reason: 'Auto review просит подтвердить вызов', signal: outer.signal,
+	};
+	const approval = env.service.handleApprovalRequest(request, () => {
+		localSignal = request.signal;
+		return local.promise;
+	});
+	await waitLiveReady(env, 1);
+	assert.ok(localSignal, 'the local approval card receives a signal');
+	assert.notEqual(localSignal, outer.signal, 'the local card gets a derived signal');
+	assert.equal(localSignal.aborted, false);
+	const id = [...env.server.liveApprovals.values()][0].id;
+	const rec = env.server.getLiveApproval(id);
+	const decided = env.server.decideLive(id, { version: rec.version, content_hash: rec.content_hash, decision: 'approve' });
+	assert.equal(decided.status, 200);
+	await env.service.pollInbox();
+	await settleLive(env.service);
+	assert.equal(await approval, 'allowed-once');
+	assert.equal(localSignal.aborted, true, 'the stale local approval card is aborted');
+	assert.equal(outer.signal.aborted, false, 'the real tool signal stays alive');
+});
