@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — 2026-12-17
+
+- Every device API request now sends `X-Plugin-Version`; the backend updates the device's `plugin_version` from it. After a plugin update the device list no longer shows the old pairing version (no disconnect/re-pair needed for a version refresh).
+- Docs/tests unchanged in behaviour otherwise; version bump to make the desktop update visible.
+
 ## 0.3.0 — 2026-12-17
 
 - New independent `user_question` entity for free-text agent questions (`ask_user_question`): public `user-questions/request` listener with `prepend`/`global`, immediate `next()` for the local DSH card, in-memory question snapshots, optional project/session context from `tools/pre-execute`.
