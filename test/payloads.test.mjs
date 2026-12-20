@@ -81,6 +81,11 @@ test('change request: server hash mismatch and validation are rejected locally',
 });
 
 test('change request: builder roundtrip matches contract hash vector', () => {
+	// The contract vector was recorded on 2026-12-16 with the expiry below.
+	// Pin the clock so the fixed sample does not become "expired" with wall time.
+	const realNow = Date.now;
+	Date.now = () => Date.parse('2026-12-16T12:00:00Z');
+	try {
 	const input = {
 		...baseCr(), id: U2, proposal_id: U1,
 		created_at: '2026-12-16T18:41:00Z', expires_at: '2026-12-17T18:41:00Z',
@@ -96,6 +101,9 @@ test('change request: builder roundtrip matches contract hash vector', () => {
 	assert.equal(next.base_version, 2);
 	assert.equal('id' in next, false);
 	assert.equal(next.content_hash, computeContentHash({ ...input, title: 'Другое название' }));
+	} finally {
+		Date.now = realNow;
+	}
 });
 
 test('tags: max 20, each max 50 characters', () => {

@@ -7,7 +7,12 @@
 - Parallel queue: per-session FIFO lock, configurable `max_parallel_runs` (default 4, 1–8), priority fast path for live approvals/questions, `chat.refresh` and transcript sync outside the run slots, configurable turn timeout (default 240 min), durable crash recovery without resending accepted prompts. Different chats run independently.
 - Attachments: transport metadata only (id/kind/name/mime/bytes/sha256/size), per-message limits (20 items, image ≤20 MiB, file ≤50 MiB, total ≤100 MiB), dedupe by sha256, explicit `attachment_too_large`/`attachment_expired`/`attachment_unavailable` handling, no silent text fallback.
 - Settings: remote chats master switch with privacy warning, allowed start folders, profile editor (agent preset/access mode/model/effort + default), parallel limit, turn timeout. State stores only ids/hashes/revisions/service maps; command text is scrubbed after completion.
-- Docs: README/README.en sections, AGENTS layout notes, contract §16 (both copies). Known: the pre-existing `test/payloads.test.mjs` hash-vector test carries an `expires_at` date in the past (2026-12-17) and fails on the wall clock — unrelated to this change.
+- Docs: README/README.en sections, AGENTS layout notes, contract §16 (both copies).
+
+## 0.4.1 — 2026-12-20
+
+- Read batch session titles from the public `readTitleSnapshots` result (`value.title.title`); the per-id `readTitle` fallback stays.
+- `test/payloads.test.mjs`: pin the clock around the fixed contract hash vector so its `expires_at: 2026-12-17` no longer expires with wall time; `npm test` is fully green again.
 
 ## 0.3.2 — 2026-12-17
 
