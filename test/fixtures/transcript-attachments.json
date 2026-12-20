@@ -1,0 +1,322 @@
+[
+  {
+    "type": "turn/start",
+    "seq": 1,
+    "time": 1790000101000,
+    "data": {
+      "turn": 1
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 2,
+    "time": 1790000002000,
+    "data": {
+      "content": [
+        {
+          "type": "image",
+          "attachment": {
+            "attachmentId": "dsh-img-2",
+            "mediaType": "image/webp",
+            "width": 822,
+            "height": 560,
+            "bytes": 48506,
+            "name": "image.webp"
+          }
+        },
+        {
+          "type": "file",
+          "attachment": {
+            "attachmentId": "dsh-file-2",
+            "bytes": 1234,
+            "name": "report.md"
+          }
+        },
+        {
+          "type": "text",
+          "text": "Посмотри во вложениях."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-2"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 3,
+    "time": 1790000003000,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "id": "c1",
+            "name": "present",
+            "arguments": "{}"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-3"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "deliverables/presented",
+    "seq": 4,
+    "time": 1790000104000,
+    "data": {
+      "turn": 1,
+      "callId": "c1",
+      "files": [
+        {
+          "path": "docs/out.md",
+          "description": "Отчёт"
+        },
+        {
+          "path": "assets/pic.png"
+        }
+      ]
+    }
+  },
+  {
+    "type": "assistant/message",
+    "seq": 5,
+    "time": 1790000005000,
+    "data": {
+      "turn": 1,
+      "step": 2,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "image",
+            "attachment": {
+              "attachmentId": "dsh-img-5",
+              "mediaType": "image/webp",
+              "width": 822,
+              "height": 560,
+              "bytes": 48506,
+              "name": "image.webp"
+            }
+          },
+          {
+            "type": "file",
+            "attachment": {
+              "attachmentId": "dsh-file-5",
+              "bytes": 1234,
+              "name": "report.md"
+            }
+          },
+          {
+            "type": "text",
+            "text": "Готово: [отчёт](docs/out.md) и [картинка](assets/pic.png), ещё [дубль](docs/out.md), [внешняя](https://example.com/a.png) и [чужое](/etc/hosts).\n\n![превью](assets/pic.png) [вложение вне воркспейса](../outside.md)"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-5"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 6,
+    "time": 1790000106000,
+    "data": {
+      "turn": 1,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 7,
+    "time": 1790000107000,
+    "data": {
+      "turn": 2
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 8,
+    "time": 1790000008000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Пришли файл."
+        }
+      ],
+      "source": {
+        "kind": "user",
+        "rpcId": "run-11111111-1111-4111-8111-111111111111"
+      },
+      "role": "user",
+      "id": "user-8"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "deliverables/presented",
+    "seq": 9,
+    "time": 1790000109000,
+    "data": {
+      "turn": 2,
+      "callId": "c2",
+      "files": [
+        {
+          "path": "docs/present-only.md"
+        }
+      ]
+    }
+  },
+  {
+    "type": "assistant/message",
+    "seq": 10,
+    "time": 1790000010000,
+    "data": {
+      "turn": 2,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "id": "c2",
+            "name": "present",
+            "arguments": "{}"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-10"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 11,
+    "time": 1790000111000,
+    "data": {
+      "turn": 2,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 12,
+    "time": 1790000112000,
+    "data": {
+      "turn": 3
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 13,
+    "time": 1790000013000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Ещё."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-13"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 14,
+    "time": 1790000014000,
+    "data": {
+      "turn": 3,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "image",
+            "attachment": {
+              "attachmentId": "dsh-img-5",
+              "mediaType": "image/webp",
+              "width": 822,
+              "height": 560,
+              "bytes": 48506,
+              "name": "image.webp"
+            }
+          },
+          {
+            "type": "text",
+            "text": "Он же: ![](assets/pic.png) и ![](docs/out.md)"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-14"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 15,
+    "time": 1790000115000,
+    "data": {
+      "turn": 3,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  }
+]

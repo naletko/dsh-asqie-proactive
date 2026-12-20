@@ -34,7 +34,9 @@ Live check (when a DSH window and permission are available): install the folder 
 - `lib/live-approvals.js` — deterministic preview/redaction/hash builder for `live_approval`; never touches the real arguments or the network.
 - `lib/user-questions.js` — normalization/limits/title and five-field hash for `user_question` plus answer-batch validation.
 - `lib/approval-events.js` — public Cordis wiring: `tools/pre-execute` snapshot (always `next()`), `tools/result` cleanup, prepended `approval/request` and `user-questions/request` pass-throughs.
-- `lib/runtime.js` — DSH adapter.
+- `lib/runtime.js` — DSH adapter (sessions, model/permission presets, attachments, prompt recovery).
+- `lib/transcript.js` — pure visible-transcript normalizer.
+- `lib/remote-chats.js` — remote chats sync, capabilities, runs and the parallel `chat.*` queue.
 - `lib/activity.js` — message extraction and prompt builder/parser.
 - `lib/payloads.js` + `lib/canonical.js` + `lib/contract.js` + `lib/projects.js` — validation/hash/limits/project keys.
 - `lib/store.js`, `lib/token-store.js` — durable state and secret storage.
@@ -43,3 +45,12 @@ Live check (when a DSH window and permission are available): install the folder 
 - `test/` — see `npm test`; `test/mock-server.mjs` is a helper, not a test file. Live-approval suites: `test/live-preview.test.mjs`, `test/live-events.test.mjs`, `test/live-approval.test.mjs`. User-question suites: `test/user-questions.test.mjs`, `test/user-questions-integration.test.mjs`.
 - Live approvals are an extra channel: keep the local DSH card by calling `next()`, use only public events, keep arguments/preview in memory, and persist only the minimal `state.livePending` id list. A live command gets `failed` unless fresh server state, local waiting and snapshot all match.
 - User questions follow the same pattern on `user-questions/request`: never upload questions with `intent`, never persist question/answer text (`state.userQuestionsPending` holds only id/session/expiry; incoming command answers are cached in memory and stripped from state), and treat local rejection `NO_PROVIDER` as “keep waiting for the phone”, not as a refusal. Timed/continued late answers are out of scope.
+
+## Remote chats (0.4.0+)
+
+- `lib/transcript.js` is the pure visible-transcript normalizer: only `user/message` with `source.kind === 'user'` and the final visible `assistant/message` of a completed turn. It uses the full raw log (`sessionQuery.readSession`) — not `readSurface` — so history compacted out of the model surface stays visible. Never include reasoning/tool-call/tool-result/attempt/system/developer content.
+- `lib/remote-chats.js` (`RemoteChats`) owns capabilities/catalog/transcript sync, visible attachment collection/upload, the `chat.*` command pipeline, per-session FIFO locks and the `max_parallel_runs` semaphore. `service.drainCommands` deliberately skips `chat.*`; `RemoteChats.heartbeat` runs on its own 1 s timer. `service.updateConfig` accepts `remoteChats*` keys; `remoteChatsEnabled` is false by default and the master switch must stay opt-in.
+- Commands stay durable in `state.commands` (same inbox/ack chain as before; `chat.*` may ack `received → failed` too). Request ids equal the command/run id so the normalized user message carries `origin_run_id`. After restart always probe `findPromptOutcome`/`waitPromptOutcomeAfterRestart` before sending. Never add `[asqie-cmd:…]` to new commands; that marker is only for the old message-carrying commands.
+- Never persist transcript text or attachment bytes/names/paths in `state.json`/logs. Command text is scrubbed after completion; `state.remote` keeps only ids/hashes/revisions/`syncErrors`. Uploads use `POST /device/chat-attachments` (idempotent by sha256); phone attachments are downloaded via `/device/chat-attachments/{id}` + `/content` and imported with public `attachments.saveImages`/`saveFile` before `sessionController.prompt(..., {requestId, content})`.
+- `test/transcript.test.mjs` and `test/remote-chats.test.mjs` cover the new module; the mock server has remote chat endpoints and `createChatCommand`. `test/payloads.test.mjs` has a pre-existing wall-clock-dependent expiry vector (fails after 2026-12-17).
+- Launch options: capability snapshots come from public DSH services (`agentPresets.list`, `permissionPresets.catalog`, `modelController.catalog`, `attachments.imageLimits`). Apply preset with `permissionPresets.set(session, name)` and model with `agent.model.select(...)`; never call `sessionController.selectModel` (it changes the global default). Only advertise what the live catalogs expose (`auto` only when registered).

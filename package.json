@@ -1,7 +1,7 @@
 {
   "name": "dsh-asqie-proactive",
-  "version": "0.3.2",
-  "description": "Asqie Proactive for DeepSeek Harness: sends work summaries and ideas to time.asqie.pro, mirrors live tool approvals and agent questions to the phone, and brings decisions back into the exact DSH chat and call.",
+  "version": "0.4.0",
+  "description": "Asqie Proactive for DeepSeek Harness: work summaries, live approvals and questions on the phone, plus opt-in remote chats with visible transcripts, attachments, launches and schedules.",
   "license": "MIT",
   "author": "Asqie",
   "homepage": "https://time.asqie.pro",
@@ -71,7 +71,7 @@
     }
   },
   "scripts": {
-    "test": "node test/canonical.test.mjs && node test/live-preview.test.mjs && node test/live-events.test.mjs && node test/payloads.test.mjs && node test/activity.test.mjs && node test/metadata.test.mjs && node test/user-questions.test.mjs && node test/token-store.test.mjs && node test/runtime.test.mjs && node test/service.test.mjs && node test/live-approval.test.mjs && node test/user-questions-integration.test.mjs",
-    "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/service.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/store.js && node --check lib/token-store.js && node --check lib/payloads.js && node --check lib/canonical.js && node --check lib/contract.js && node --check lib/activity.js && node --check lib/projects.js && node --check lib/messages.js && node --check lib/live-approvals.js && node --check lib/approval-events.js && node --check lib/user-questions.js"
+    "test": "node test/transcript.test.mjs && node test/remote-chats.test.mjs && node test/canonical.test.mjs && node test/live-preview.test.mjs && node test/live-events.test.mjs && node test/payloads.test.mjs && node test/activity.test.mjs && node test/metadata.test.mjs && node test/user-questions.test.mjs && node test/token-store.test.mjs && node test/runtime.test.mjs && node test/service.test.mjs && node test/live-approval.test.mjs && node test/user-questions-integration.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/api.js && node --check lib/service.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/store.js && node --check lib/token-store.js && node --check lib/payloads.js && node --check lib/canonical.js && node --check lib/contract.js && node --check lib/activity.js && node --check lib/projects.js && node --check lib/messages.js && node --check lib/live-approvals.js && node --check lib/approval-events.js && node --check lib/user-questions.js && node --check lib/transcript.js && node --check lib/remote-chats.js"
   }
 }

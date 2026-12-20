@@ -77,6 +77,27 @@ window.__ModuleLoader__.load({
 				questionsStateUnavailable: 'Канал вопросов в Asqie сейчас недоступен (пауза, нет пары или активного доступа). Локальная карточка DSH работает как раньше.',
 				questionsStateUnsupported: 'Сервер не поддерживает вопросы агента (404/405). Локальная карточка DSH работает как раньше.',
 				questionsWaiting: 'Ждут ответа в DSH',
+				remoteTitle: 'Удалённые чаты и управление',
+				remoteLabel: 'Включить удалённые чаты на этом устройстве',
+				remoteWarn: 'Предупреждение: полный видимый текст переписки и видимые вложения (включая возможные секреты, код и файлы из ответов) временно сохраняются на сервере Asqie и в R2 (до 30 дней). Рассуждения модели и вызовы инструментов не отправляются. Включайте, только если понимаете риск. По умолчанию функция выключена.',
+				remoteMaxLabel: 'Одновременных ходов, 1–8',
+				remoteTimeoutLabel: 'Таймаут ожидания хода, минут',
+				remoteProjectsLabel: 'Проекты, где разрешено начинать новые чаты',
+				remoteNoProjects: 'Список папок появится после сохранения и синхронизации с сервером. Нажмите «Сохранить» и обновите состояние.',
+				remoteProfilesLabel: 'Профили запуска',
+				remoteProfileTitle: 'Название',
+				remoteProfileTier: 'Метка экономики',
+				remotePreset: 'Пресет агента',
+				remoteAccessMode: 'Режим доступа',
+				remoteModel: 'Модель',
+				remoteEffort: 'Усилие рассуждений',
+				remoteDefault: 'Профиль по умолчанию',
+				remoteAddProfile: 'Добавить профиль',
+				remoteRemove: 'Удалить',
+				remoteAutoWarning: 'Auto review экспериментальный: каждый проверяемый вызов инструмента — дополнительный запрос к той же модели сессии и расход токенов. Он не является жёсткой песочницей и может ошибочно разрешать действия.',
+				remoteHint: 'Профили и папки настраиваются здесь, на компьютере. PWA выбирает только из опубликованных возможностей. Сообщения и вложения синхронизируются, пока переключатель включён.',
+				remoteEnabledState: 'Удалённые чаты включены.',
+				remoteDisabledState: 'Удалённые чаты выключены: переписка не отправляется на сервер.',
 				pause: 'Поставить на паузу',
 				resume: 'Возобновить',
 				checkNow: 'Проверить сейчас',
@@ -173,6 +194,27 @@ window.__ModuleLoader__.load({
 				questionsStateUnavailable: 'Asqie question channel is currently unavailable (paused, not paired or no active access). The local DSH card works as before.',
 				questionsStateUnsupported: 'The server does not support agent questions (404/405). The local DSH card works as before.',
 				questionsWaiting: 'Waiting for an answer in DSH',
+				remoteTitle: 'Remote chats and control',
+				remoteLabel: 'Enable remote chats on this device',
+				remoteWarn: 'Warning: the full visible message text and visible attachments (including possible secrets, code and files from answers) are temporarily stored on the Asqie server and in R2 (up to 30 days). Model reasoning and tool calls are not sent. Enable only if you understand the risk. The feature is off by default.',
+				remoteMaxLabel: 'Concurrent turns, 1–8',
+				remoteTimeoutLabel: 'Turn wait timeout, minutes',
+				remoteProjectsLabel: 'Projects where starting new chats is allowed',
+				remoteNoProjects: 'The folder list appears after saving and syncing with the server. Click Save and refresh the state.',
+				remoteProfilesLabel: 'Launch profiles',
+				remoteProfileTitle: 'Title',
+				remoteProfileTier: 'Economy label',
+				remotePreset: 'Agent preset',
+				remoteAccessMode: 'Access mode',
+				remoteModel: 'Model',
+				remoteEffort: 'Reasoning effort',
+				remoteDefault: 'Default profile',
+				remoteAddProfile: 'Add profile',
+				remoteRemove: 'Remove',
+				remoteAutoWarning: 'Auto review is experimental: every reviewed tool call is an extra request to the same session model and spends tokens. It is not a hard sandbox and may allow actions by mistake.',
+				remoteHint: 'Profiles and folders are configured here, on the computer. The PWA only picks from published capabilities. Messages and attachments are synced while the switch is on.',
+				remoteEnabledState: 'Remote chats are enabled.',
+				remoteDisabledState: 'Remote chats are off: conversations are not uploaded.',
 				pause: 'Pause',
 				resume: 'Resume',
 				checkNow: 'Check now',
@@ -321,6 +363,12 @@ window.__ModuleLoader__.load({
 			const [liveDraft, setLiveDraft] = useState(null);
 			const [liveMinutesDraft, setLiveMinutesDraft] = useState(null);
 			const [questionsDraft, setQuestionsDraft] = useState(null);
+			const [remoteEnabledDraft, setRemoteEnabledDraft] = useState(null);
+			const [remoteMaxDraft, setRemoteMaxDraft] = useState(null);
+			const [remoteTimeoutDraft, setRemoteTimeoutDraft] = useState(null);
+			const [remoteProjectsDraft, setRemoteProjectsDraft] = useState(null);
+			const [remoteProfilesDraft, setRemoteProfilesDraft] = useState(null);
+			const [remoteDefaultDraft, setRemoteDefaultDraft] = useState(null);
 			const mounted = useRef(true);
 
 			useStyles();
@@ -351,7 +399,13 @@ window.__ModuleLoader__.load({
 				if (liveDraft === null) setLiveDraft(state.config ? state.config.liveApprovals !== false : true);
 				if (liveMinutesDraft === null) setLiveMinutesDraft(state.config ? (state.config.liveApprovalTtlMinutes ?? 15) : 15);
 				if (questionsDraft === null) setQuestionsDraft(state.config ? state.config.userQuestions !== false : true);
-			}, [state, serverDraft, autoDraft, intervalDraft, liveDraft, liveMinutesDraft, questionsDraft]);
+				if (remoteEnabledDraft === null) setRemoteEnabledDraft(state.config ? state.config.remoteChatsEnabled === true : false);
+				if (remoteMaxDraft === null) setRemoteMaxDraft(state.config ? (state.config.remoteChatsMaxParallel ?? 4) : 4);
+				if (remoteTimeoutDraft === null) setRemoteTimeoutDraft(state.config ? (state.config.remoteChatTimeoutMinutes ?? 240) : 240);
+				if (remoteProjectsDraft === null) setRemoteProjectsDraft(state.config && Array.isArray(state.config.remoteChatProjects) ? [...state.config.remoteChatProjects] : []);
+				if (remoteProfilesDraft === null) setRemoteProfilesDraft(state.config && Array.isArray(state.config.remoteChatProfiles) ? JSON.parse(JSON.stringify(state.config.remoteChatProfiles)) : []);
+				if (remoteDefaultDraft === null) setRemoteDefaultDraft(state.config ? (state.config.remoteChatDefaultProfileId || 'default') : 'default');
+			}, [state, serverDraft, autoDraft, intervalDraft, liveDraft, liveMinutesDraft, questionsDraft, remoteEnabledDraft, remoteMaxDraft, remoteTimeoutDraft, remoteProjectsDraft, remoteProfilesDraft, remoteDefaultDraft]);
 
 			const run = async (label, action, onDone) => {
 				setBusy(label);
@@ -385,6 +439,12 @@ window.__ModuleLoader__.load({
 					setLiveDraft(null);
 					setLiveMinutesDraft(null);
 					setQuestionsDraft(null);
+					setRemoteEnabledDraft(null);
+					setRemoteMaxDraft(null);
+					setRemoteTimeoutDraft(null);
+					setRemoteProjectsDraft(null);
+					setRemoteProfilesDraft(null);
+					setRemoteDefaultDraft(null);
 					setNotice(dict.started);
 					return body;
 				});
@@ -411,6 +471,17 @@ window.__ModuleLoader__.load({
 			const liveStateText = !live ? '' : (!live.enabled ? dict.liveStateOff : live.serverUnsupported ? dict.liveStateUnsupported : live.available ? dict.liveStateOn : dict.liveStateUnavailable);
 			const questions = state && state.userQuestions;
 			const questionsStateText = !questions ? '' : (!questions.enabled ? dict.questionsStateOff : questions.serverUnsupported ? dict.questionsStateUnsupported : questions.available ? dict.questionsStateOn : dict.questionsStateUnavailable);
+			const remoteInfo = state && state.remoteChats ? state.remoteChats : null;
+			const remoteOptions = (remoteInfo && remoteInfo.options) || { agent_presets: [], access_modes: [], models: [] };
+			const remoteOn = remoteEnabledDraft === null ? Boolean(config && config.remoteChatsEnabled) : remoteEnabledDraft;
+			const remoteProfileList = Array.isArray(remoteProfilesDraft) ? remoteProfilesDraft : [];
+			const knownRemoteProjects = remoteInfo && Array.isArray(remoteInfo.knownProjects) ? remoteInfo.knownProjects : [];
+			const selectedRemoteProjects = Array.isArray(remoteProjectsDraft) ? remoteProjectsDraft : [];
+			const updateRemoteProfile = (index, patch) => setRemoteProfilesDraft((previous) => (previous || []).map((profile, i) => (i === index ? { ...profile, ...patch } : profile)));
+			const toggleRemoteProject = (key) => setRemoteProjectsDraft((previous) => {
+				const list = Array.isArray(previous) ? previous : [];
+				return list.includes(key) ? list.filter((item) => item !== key) : [...list, key];
+			});
 			const pendingBusy = busy !== '';
 			const accessText = access ? (access.active ? `${dict.accessActive}${access.until ? ` ${dict.accessUntil} ${timeText(access.until, dict.never)}` : ''}` : dict.accessInactive) : '—';
 
@@ -542,6 +613,12 @@ window.__ModuleLoader__.load({
 								setLiveDraft(null);
 								setLiveMinutesDraft(null);
 								setQuestionsDraft(null);
+								setRemoteEnabledDraft(null);
+								setRemoteMaxDraft(null);
+								setRemoteTimeoutDraft(null);
+								setRemoteProjectsDraft(null);
+								setRemoteProfilesDraft(null);
+								setRemoteDefaultDraft(null);
 								return body;
 							});
 						} }, dict.disconnect)),
@@ -621,6 +698,160 @@ window.__ModuleLoader__.load({
 					h('p', { className: 'asq-hint' }, dict.questionsHint),
 					questionsStateText ? h('p', { className: 'asq-hint' }, questionsStateText) : null,
 					questions && questions.waiting ? h('p', { className: 'asq-hint' }, `${dict.questionsWaiting}: ${questions.waiting}`) : null) : null,
+
+				paired ? h('div', { className: 'asq-card' },
+					h('h4', null, dict.remoteTitle),
+					h('label', { className: 'asq-check' },
+						h('input', {
+							type: 'checkbox', checked: remoteOn,
+							disabled: pendingBusy, onChange: (event) => { setRemoteEnabledDraft(event.target.checked); setNotice(''); setError(''); },
+						}),
+						h('span', null, dict.remoteLabel)),
+					h('p', { className: 'asq-hint' }, remoteOn ? dict.remoteWarn : dict.remoteDisabledState),
+					remoteOn ? h(React.Fragment, null,
+						h('div', { className: 'asq-inline' },
+							h('label', { className: 'asq-field', htmlFor: 'asq-remote-max' },
+								h('span', { className: 'asq-label' }, dict.remoteMaxLabel),
+								h('input', {
+									id: 'asq-remote-max', className: 'asq-input', type: 'number', min: 1, max: 8, step: 1,
+									value: remoteMaxDraft === null ? 4 : remoteMaxDraft, disabled: pendingBusy,
+									onChange: (event) => setRemoteMaxDraft(event.target.value),
+								})),
+							h('label', { className: 'asq-field', htmlFor: 'asq-remote-timeout' },
+								h('span', { className: 'asq-label' }, dict.remoteTimeoutLabel),
+								h('input', {
+									id: 'asq-remote-timeout', className: 'asq-input', type: 'number', min: 1, max: 1440, step: 1,
+									value: remoteTimeoutDraft === null ? 240 : remoteTimeoutDraft, disabled: pendingBusy,
+									onChange: (event) => setRemoteTimeoutDraft(event.target.value),
+								}))),
+						h('div', { className: 'asq-field' },
+							h('span', { className: 'asq-label' }, dict.remoteProjectsLabel),
+							knownRemoteProjects.length === 0 ? h('p', { className: 'asq-hint' }, dict.remoteNoProjects) : null,
+							knownRemoteProjects.map((project) => h('label', { key: project.project_key, className: 'asq-check' },
+								h('input', {
+									type: 'checkbox', checked: selectedRemoteProjects.includes(project.project_key),
+									disabled: pendingBusy,
+									onChange: () => toggleRemoteProject(project.project_key),
+								}),
+								h('span', null, `${project.project_title || project.project_key}${project.project_path ? ` · ${project.project_path}` : ''}`)))),
+						h('div', { className: 'asq-field' },
+							h('span', { className: 'asq-label' }, dict.remoteProfilesLabel),
+							remoteProfileList.length === 0 ? h('p', { className: 'asq-hint' }, '—') : null,
+							remoteProfileList.map((profile, index) => {
+								const profileOptions = profile.options && typeof profile.options === 'object' ? profile.options : {};
+								const modelValue = profileOptions.model && profileOptions.model.provider ? `${profileOptions.model.provider}::${profileOptions.model.model}` : '';
+								const modelChoices = Array.isArray(remoteOptions.models) ? remoteOptions.models : [];
+								const selectedModel = modelChoices.find((model) => `${model.provider}::${model.model}` === modelValue);
+								const effortChoices = selectedModel && Array.isArray(selectedModel.reasoning_efforts) ? selectedModel.reasoning_efforts : [];
+								const presetChoices = Array.isArray(remoteOptions.agent_presets) ? remoteOptions.agent_presets : [];
+								const modeChoices = Array.isArray(remoteOptions.access_modes) ? remoteOptions.access_modes : [];
+								return h('div', { key: profile.id || index, style: { border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: 10, marginTop: 8 } },
+									h('div', { className: 'asq-inline' },
+										h('label', { className: 'asq-field' },
+											h('span', { className: 'asq-label' }, dict.remoteProfileTitle),
+											h('input', { className: 'asq-input', type: 'text', value: profile.title || '', disabled: pendingBusy, onChange: (event) => updateRemoteProfile(index, { title: event.target.value }) })),
+										h('label', { className: 'asq-field' },
+											h('span', { className: 'asq-label' }, dict.remoteProfileTier),
+											h('input', { className: 'asq-input', type: 'text', value: profile.tier || '', disabled: pendingBusy, onChange: (event) => updateRemoteProfile(index, { tier: event.target.value }) }))),
+									h('div', { className: 'asq-inline' },
+										h('label', { className: 'asq-field' },
+											h('span', { className: 'asq-label' }, dict.remotePreset),
+											h('select', {
+												className: 'asq-input', value: profileOptions.agent_preset || '', disabled: pendingBusy,
+												onChange: (event) => updateRemoteProfile(index, { options: { ...profileOptions, agent_preset: event.target.value || undefined } }),
+											},
+												h('option', { value: '' }, '—'),
+												presetChoices.map((preset) => h('option', { key: preset.id, value: preset.id }, preset.title || preset.id)),
+												profileOptions.agent_preset && !presetChoices.some((preset) => preset.id === profileOptions.agent_preset)
+													? h('option', { value: profileOptions.agent_preset }, `${profileOptions.agent_preset} (${dict.remoteUnavailable || 'недоступен'})`) : null)),
+										h('label', { className: 'asq-field' },
+											h('span', { className: 'asq-label' }, dict.remoteAccessMode),
+											h('select', {
+												className: 'asq-input', value: profileOptions.access_mode || '', disabled: pendingBusy,
+												onChange: (event) => updateRemoteProfile(index, { options: { ...profileOptions, access_mode: event.target.value || undefined } }),
+											},
+												h('option', { value: '' }, '—'),
+												modeChoices.map((mode) => h('option', { key: mode.id, value: mode.id }, mode.title || mode.id)),
+												profileOptions.access_mode && !modeChoices.some((mode) => mode.id === profileOptions.access_mode)
+													? h('option', { value: profileOptions.access_mode }, `${profileOptions.access_mode} (${dict.remoteUnavailable || 'недоступен'})`) : null))),
+									profileOptions.access_mode === 'auto' ? h('p', { className: 'asq-hint' }, dict.remoteAutoWarning) : null,
+									h('div', { className: 'asq-inline' },
+										h('label', { className: 'asq-field' },
+											h('span', { className: 'asq-label' }, dict.remoteModel),
+											h('select', {
+												className: 'asq-input', value: modelValue, disabled: pendingBusy,
+												onChange: (event) => {
+													const raw = event.target.value;
+													const [provider, ...rest] = raw.split('::');
+													const modelId = rest.join('::');
+													const nextModel = provider && modelId ? { provider, model: modelId } : undefined;
+													updateRemoteProfile(index, { options: { ...profileOptions, model: nextModel } });
+												},
+											},
+												h('option', { value: '' }, '—'),
+												modelChoices.map((model) => h('option', { key: `${model.provider}::${model.model}`, value: `${model.provider}::${model.model}` }, model.title || model.model)),
+												modelValue && !selectedModel ? h('option', { value: modelValue }, `${modelValue} (${dict.remoteUnavailable || 'недоступна'})`) : null)),
+										h('label', { className: 'asq-field' },
+											h('span', { className: 'asq-label' }, dict.remoteEffort),
+											h('select', {
+												className: 'asq-input', value: (profileOptions.model && profileOptions.model.reasoning_effort) || '',
+												disabled: pendingBusy || !modelValue,
+												onChange: (event) => updateRemoteProfile(index, { options: { ...profileOptions, model: { ...(profileOptions.model || {}), reasoning_effort: event.target.value || undefined } } }),
+											},
+												h('option', { value: '' }, '—'),
+												effortChoices.map((effort) => h('option', { key: effort, value: effort }, effort))))),
+									h('div', { className: 'asq-row' },
+										h('button', {
+											type: 'button', className: 'asq-button asq-button-danger', disabled: pendingBusy || remoteProfileList.length <= 1,
+											onClick: () => setRemoteProfilesDraft((previous) => (previous || []).filter((_, i) => i !== index)),
+										}, dict.remoteRemove)));
+							}),
+							h('div', { className: 'asq-row' },
+								h('button', {
+									type: 'button', className: 'asq-button', disabled: pendingBusy,
+									onClick: () => setRemoteProfilesDraft((previous) => [...(previous || []), { id: `profile-${Date.now().toString(36)}`, title: 'Новый профиль', tier: 'standard', options: {} }]),
+								}, dict.remoteAddProfile)),
+							h('label', { className: 'asq-field', htmlFor: 'asq-remote-default' },
+								h('span', { className: 'asq-label' }, dict.remoteDefault),
+								h('select', {
+									id: 'asq-remote-default', className: 'asq-input',
+									value: remoteDefaultDraft || (remoteProfileList[0] && remoteProfileList[0].id) || '',
+									disabled: pendingBusy,
+									onChange: (event) => setRemoteDefaultDraft(event.target.value),
+								}, remoteProfileList.map((profile) => h('option', { key: profile.id, value: profile.id }, profile.title || profile.id))))) ,
+					) : null,
+					h('div', { className: 'asq-row' },
+						h('button', {
+							type: 'button', className: 'asq-button asq-button-primary', disabled: pendingBusy,
+							onClick: () => {
+								const maxRuns = Number(remoteMaxDraft === null ? 4 : remoteMaxDraft);
+								const timeoutMinutes = Number(remoteTimeoutDraft === null ? 240 : remoteTimeoutDraft);
+								if (!Number.isInteger(maxRuns) || maxRuns < 1 || maxRuns > 8) { setError(dict.intervalError); return; }
+								if (!Number.isInteger(timeoutMinutes) || timeoutMinutes < 1 || timeoutMinutes > 1440) { setError(dict.intervalError); return; }
+								void run('saveRemote', async () => {
+									const body = await api('/config', {
+										method: 'POST',
+										body: JSON.stringify({
+											remoteChatsEnabled: remoteEnabledDraft === null ? Boolean(config && config.remoteChatsEnabled) : remoteEnabledDraft,
+											remoteChatsMaxParallel: maxRuns,
+											remoteChatTimeoutMinutes: timeoutMinutes,
+											remoteChatProjects: selectedRemoteProjects,
+											remoteChatProfiles: remoteProfileList,
+											remoteChatDefaultProfileId: remoteDefaultDraft || (remoteProfileList[0] && remoteProfileList[0].id) || 'default',
+										}),
+									});
+									setRemoteEnabledDraft(body.config ? body.config.remoteChatsEnabled === true : remoteEnabledDraft);
+									setRemoteMaxDraft(body.config ? body.config.remoteChatsMaxParallel : maxRuns);
+									setRemoteTimeoutDraft(body.config ? body.config.remoteChatTimeoutMinutes : timeoutMinutes);
+									setRemoteProjectsDraft(body.config && Array.isArray(body.config.remoteChatProjects) ? [...body.config.remoteChatProjects] : selectedRemoteProjects);
+									setRemoteProfilesDraft(body.config && Array.isArray(body.config.remoteChatProfiles) ? JSON.parse(JSON.stringify(body.config.remoteChatProfiles)) : remoteProfileList);
+									setRemoteDefaultDraft(body.config ? body.config.remoteChatDefaultProfileId : remoteDefaultDraft);
+									setNotice(dict.saved);
+									return body;
+								});
+							},
+						}, busy === 'saveRemote' ? dict.saving : dict.save)),
+					h('p', { className: 'asq-hint' }, remoteOn ? dict.remoteHint : dict.remoteDisabledState)) : null,
 
 				notice ? h('p', { className: 'asq-ok', role: 'status' }, notice) : null,
 				error ? h('p', { className: 'asq-error', role: 'alert' }, error) : null,

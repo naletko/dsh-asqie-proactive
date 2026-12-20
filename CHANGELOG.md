@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-20
+
+- Remote chats (TZ v1.1): opt-in master switch; visible transcript sync (full raw-log history, only user messages and the final visible assistant answer per completed turn, no reasoning/tools/attempts/system), attachments in both directions and server-side temporary storage, capability/project/profile publishing, `chat.message`/`chat.start`/`chat.refresh`, new-chat launch options (agent preset, session-local model/effort via `agent.model.select`, permission presets including live Auto review only when registered), and server-side scheduled runs.
+- New `lib/transcript.js` pure normalizer and `lib/remote-chats.js` sync + command pipeline; `lib/runtime.js` gained public-API helpers for full session logs, titles, session state, model/permission presets, attachments (`readImage`/`readFileStream`/`saveImages`/`saveFile`) and crash-safe requestId recovery. Tests: `test/transcript.test.mjs`, `test/remote-chats.test.mjs` plus mock-server coverage.
+- Parallel queue: per-session FIFO lock, configurable `max_parallel_runs` (default 4, 1–8), priority fast path for live approvals/questions, `chat.refresh` and transcript sync outside the run slots, configurable turn timeout (default 240 min), durable crash recovery without resending accepted prompts. Different chats run independently.
+- Attachments: transport metadata only (id/kind/name/mime/bytes/sha256/size), per-message limits (20 items, image ≤20 MiB, file ≤50 MiB, total ≤100 MiB), dedupe by sha256, explicit `attachment_too_large`/`attachment_expired`/`attachment_unavailable` handling, no silent text fallback.
+- Settings: remote chats master switch with privacy warning, allowed start folders, profile editor (agent preset/access mode/model/effort + default), parallel limit, turn timeout. State stores only ids/hashes/revisions/service maps; command text is scrubbed after completion.
+- Docs: README/README.en sections, AGENTS layout notes, contract §16 (both copies). Known: the pre-existing `test/payloads.test.mjs` hash-vector test carries an `expires_at` date in the past (2026-12-17) and fails on the wall clock — unrelated to this change.
+
 ## 0.3.2 — 2026-12-17
 
 - A phone answer/decision now also ends the local DSH Web card for both user questions and live tool approvals. The downstream local answerer receives a derived per-request AbortSignal; settling the remote outcome aborts only that local waterfall, so the built-in composer removes its stale card while the real tool-call signal stays alive. Late local submission is still ignored.

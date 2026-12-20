@@ -1,0 +1,623 @@
+[
+  {
+    "type": "turn/start",
+    "seq": 1,
+    "time": 1790000001000,
+    "data": {
+      "turn": 1
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 2,
+    "time": 1790000002000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Проверь проект и скажи, что готово."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-2"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 3,
+    "time": 1790000003000,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Сейчас посмотрю…"
+          },
+          {
+            "type": "tool-call",
+            "id": "c1",
+            "name": "bash",
+            "arguments": "{\"command\":\"ls\"}"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-3"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 4,
+    "time": 1790000005000,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "callId": "c1",
+      "name": "bash",
+      "arguments": "{\"command\":\"ls\"}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 5,
+    "time": 1790000006000,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "message": {
+        "role": "tool",
+        "content": [
+          {
+            "type": "text",
+            "text": "SECRET TOOL RESULT"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "c1"
+        }
+      },
+      "callId": "c1"
+    }
+  },
+  {
+    "type": "assistant/message",
+    "seq": 6,
+    "time": 1790000006000,
+    "data": {
+      "turn": 1,
+      "step": 2,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Промежуточная реплика перед вторым инструментом."
+          },
+          {
+            "type": "tool-call",
+            "id": "c2",
+            "name": "glob",
+            "arguments": "{}"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-6"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 7,
+    "time": 1790000007000,
+    "data": {
+      "turn": 1,
+      "step": 3,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "## Готово\n\nВсё **зелёное**.\n\n```js\nconsole.log(\"ok\");\n```\n\n\tТаб и эмодзи 🚀\n\n"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-7"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 8,
+    "time": 1790000008000,
+    "data": {
+      "turn": 1,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 9,
+    "time": 1790000009000,
+    "data": {
+      "turn": 2
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 10,
+    "time": 1790000010000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Проверь проект и скажи, что готово."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-10"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 11,
+    "time": 1790000011000,
+    "data": {
+      "turn": 2,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Второй такой же ответ."
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-11"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 12,
+    "time": 1790000012000,
+    "data": {
+      "turn": 2,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 13,
+    "time": 1790000013000,
+    "data": {
+      "turn": 3
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 14,
+    "time": 1790000014000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Ещё раз."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-14"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 15,
+    "time": 1790000015000,
+    "data": {
+      "turn": 3,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Часть A.\n"
+          },
+          {
+            "type": "text",
+            "text": "Часть B.  "
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-15"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 16,
+    "time": 1790000016000,
+    "data": {
+      "turn": 3,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 17,
+    "time": 1790000017000,
+    "data": {
+      "turn": 4
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 18,
+    "time": 1790000018000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Сделай что-то без ответа."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-18"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 19,
+    "time": 1790000019000,
+    "data": {
+      "turn": 4,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Ранний текст, который нельзя показывать."
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-19"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 20,
+    "time": 1790000020000,
+    "data": {
+      "turn": 4,
+      "step": 2,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "id": "c3",
+            "name": "bash",
+            "arguments": "{}"
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-20"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 21,
+    "time": 1790000021000,
+    "data": {
+      "turn": 4,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 22,
+    "time": 1790000022000,
+    "data": {
+      "turn": 5
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 23,
+    "time": 1790000023000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Работай сейчас."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-23"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 24,
+    "time": 1790000024000,
+    "data": {
+      "turn": 5,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "НЕПОКАЗЫВАТЬ пока ход идёт."
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-24"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "system/message",
+    "seq": 25,
+    "time": 1790000025000,
+    "data": {
+      "turn": 5,
+      "step": 1,
+      "message": {
+        "role": "system",
+        "content": [
+          {
+            "type": "text",
+            "text": "SYSTEM PROMPT"
+          }
+        ],
+        "source": {
+          "kind": "system-prompt"
+        }
+      }
+    }
+  },
+  {
+    "type": "developer/message",
+    "seq": 26,
+    "time": 1790000026000,
+    "data": {
+      "turn": 5,
+      "step": 1,
+      "message": {
+        "role": "developer",
+        "content": [
+          {
+            "type": "text",
+            "text": "DEV"
+          }
+        ],
+        "source": {
+          "kind": "user"
+        }
+      }
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 27,
+    "time": 1790000027000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "runtime context reminder"
+        }
+      ],
+      "source": {
+        "kind": "runtime-context"
+      },
+      "role": "user",
+      "id": "ctx-1"
+    }
+  },
+  {
+    "type": "assistant/attempt",
+    "seq": 28,
+    "time": 1790000028000,
+    "data": {
+      "turn": 5,
+      "step": 1,
+      "stream": [
+        {
+          "type": "text-chunks",
+          "texts": [
+            "attempt"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 29,
+    "time": 1790000029000,
+    "data": {
+      "turn": 6
+    }
+  },
+  {
+    "type": "user/message",
+    "seq": 30,
+    "time": 1790000030000,
+    "data": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Сделай и упади."
+        }
+      ],
+      "source": {
+        "kind": "user"
+      },
+      "role": "user",
+      "id": "user-30"
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "assistant/message",
+    "seq": 31,
+    "time": 1790000031000,
+    "data": {
+      "turn": 6,
+      "step": 1,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Успел написать ответ до ошибки."
+          },
+          {
+            "type": "reasoning",
+            "text": "private reasoning"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "p",
+          "model": "m"
+        },
+        "id": "assistant-31"
+      },
+      "stream": []
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 32,
+    "time": 1790000032000,
+    "data": {
+      "turn": 6,
+      "reason": {
+        "kind": "error",
+        "error": {
+          "message": "boom",
+          "code": "x"
+        }
+      }
+    }
+  }
+]

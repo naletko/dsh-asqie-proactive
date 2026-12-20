@@ -5,7 +5,7 @@
  * hash, versions, inbox delivery and the ack state machine.
  */
 import http from 'node:http';
-import { randomUUID, randomBytes } from 'node:crypto';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { computeContentHash, computeLiveApprovalHash, computeUserQuestionHash } from '../lib/canonical.js';
 import { normalizeUserQuestions } from '../lib/user-questions.js';
 
@@ -31,6 +31,41 @@ function failure(code, message, fields = {}) {
 	return { error: { code, message, fields } };
 }
 
+async function readMultipart(req) {
+	const chunks = [];
+	for await (const chunk of req) chunks.push(chunk);
+	const buffer = Buffer.concat(chunks);
+	const contentType = String(req.headers['content-type'] || '');
+	const match = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType);
+	if (!match) return null;
+	const boundary = match[1] || match[2];
+	const separator = Buffer.from(`--${boundary}`);
+	let index = buffer.indexOf(separator);
+	const out = { fields: {}, file: null };
+	while (index >= 0) {
+		const start = index + separator.length;
+		if (buffer.slice(start, start + 2).toString() === '--') break;
+		const next = buffer.indexOf(separator, start);
+		if (next < 0) break;
+		let part = buffer.slice(start, next);
+		if (part.slice(0, 2).toString() === '\r\n') part = part.slice(2);
+		if (part.slice(-2).toString() === '\r\n') part = part.slice(0, -2);
+		const headerEnd = part.indexOf('\r\n\r\n');
+		if (headerEnd >= 0) {
+			const headerText = part.slice(0, headerEnd).toString('utf8');
+			const content = part.slice(headerEnd + 4);
+			const nameMatch = /name="([^"]*)"/i.exec(headerText);
+			const fileMatch = /filename="([^"]*)"/i.exec(headerText);
+			const typeMatch = /content-type:\s*([^\r\n]+)/i.exec(headerText);
+			const field = nameMatch ? nameMatch[1] : '';
+			if (fileMatch) out.file = { field, name: fileMatch[1], type: typeMatch ? typeMatch[1].trim() : 'application/octet-stream', data: content };
+			else out.fields[field] = content.toString('utf8');
+		}
+		index = next;
+	}
+	return out;
+}
+
 export class MockAsqieServer {
 	constructor(options = {}) {
 		this.clock = typeof options.clock === 'function' ? options.clock : () => Date.now();
@@ -46,6 +81,12 @@ export class MockAsqieServer {
 		this.userQuestions = new Map();
 		this.projects = new Map();
 		this.commands = new Map();
+		this.chatCapabilities = new Map();
+		this.chats = new Map();
+		this.chatMessages = new Map();
+		this.transcriptStaging = new Map();
+		this.chatAttachments = new Map();
+		this.runs = new Map();
 		this.pushEvents = [];
 		this.requests = [];
 		this.user = {
@@ -332,7 +373,16 @@ export class MockAsqieServer {
 		if (!url.pathname.startsWith(PREFIX)) return json(res, 404, failure('not_found', 'Unknown route'));
 		const pathname = url.pathname.slice(PREFIX.length) || '/';
 		const method = req.method || 'GET';
-		const body = method === 'GET' || method === 'HEAD' ? {} : await readBody(req);
+		let body = {};
+		let multipart = null;
+		if (method !== 'GET' && method !== 'HEAD') {
+			if (/^multipart\/form-data/i.test(String(req.headers['content-type'] || ''))) {
+				multipart = await readMultipart(req);
+				if (!multipart) return json(res, 400, failure('validation_error', 'Malformed multipart'));
+			} else {
+				body = await readBody(req);
+			}
+		}
 		this.requests.push({ method, path: pathname, query: Object.fromEntries(url.searchParams), body: body ?? undefined });
 		if (method !== 'GET' && body === null) return json(res, 400, failure('validation_error', 'Malformed JSON'));
 		try {
@@ -688,9 +738,131 @@ export class MockAsqieServer {
 				items.sort((a, b) => String(b.occurred_at ?? b.created_at ?? b.received_at).localeCompare(String(a.occurred_at ?? a.created_at ?? a.received_at)));
 				return json(res, 200, { items, next_cursor: null });
 			}
+
+			// ───────────── remote chats (mock) ─────────────
+			if (method === 'PUT' && pathname === '/device/chat-capabilities') {
+				if (!body || typeof body !== 'object' || typeof body.enabled !== 'boolean') return json(res, 422, failure('validation_error', 'Bad chat capabilities'));
+				this.chatCapabilities.set(device.id, { capabilities: body, updated_at: iso(this.now()) });
+				return json(res, 200, { chat_capabilities: body, server_time: iso(this.now()) });
+			}
+			if (method === 'POST' && pathname === '/device/chats/sync') {
+				const chats = Array.isArray(body.chats) ? body.chats : [];
+				if (chats.length > 200) return json(res, 422, failure('validation_error', 'Too many chats'));
+				const responseChats = [];
+				for (const input of chats) {
+					if (!input || typeof input.local_session_id !== 'string' || input.local_session_id === '') continue;
+					const key = `${workspaceId}:${device.id}:${input.local_session_id}`;
+					const existing = this.chats.get(key);
+					const id = existing?.id ?? randomUUID();
+					const chat = {
+						...(existing ?? {}), ...input, id,
+						workspace_id: workspaceId, device_id: device.id,
+						transcript_revision: existing?.transcript_revision ?? null,
+						synced_at: existing?.synced_at ?? null,
+					};
+					this.chats.set(key, chat);
+					const run = input.created_by_command_id ? this.runs.get(`${workspaceId}:${input.created_by_command_id}`) : null;
+					if (run && !run.chat_id) run.chat_id = id;
+					responseChats.push({ id, local_session_id: input.local_session_id, stored_revision: chat.transcript_revision ?? null, synced_at: chat.synced_at ?? iso(this.now()) });
+				}
+				for (const gone of Array.isArray(body.removed_local_session_ids) ? body.removed_local_session_ids : []) {
+					const key = `${workspaceId}:${device.id}:${gone}`;
+					const existing = this.chats.get(key);
+					if (existing) { this.chatMessages.delete(existing.id); }
+					this.chats.delete(key);
+				}
+				return json(res, 200, { chats: responseChats, server_time: iso(this.now()) });
+			}
+			let chatMatch = /^\/device\/chats\/([^/]+)\/transcript$/.exec(pathname);
+			if (method === 'POST' && chatMatch) {
+				const chatId = decodeURIComponent(chatMatch[1]);
+				const chat = [...this.chats.values()].find((item) => item.id === chatId && item.device_id === device.id);
+				if (!chat) return json(res, 404, failure('not_found', 'Chat not found'));
+				if (!body || typeof body.snapshot_id !== 'string' || !Array.isArray(body.messages)) return json(res, 422, failure('validation_error', 'Bad snapshot'));
+				const stagingKey = `${chatId}:${body.snapshot_id}`;
+				const staging = this.transcriptStaging.get(stagingKey) ?? { parts: new Map(), partsCount: Number(body.parts), revision: body.revision, running: body.running === true };
+				if (!Number.isInteger(body.part) || body.part < 1 || body.part > Number(body.parts) || Number(body.parts) !== staging.partsCount) return json(res, 422, failure('validation_error', 'Bad parts'));
+				staging.parts.set(body.part, body.messages);
+				staging.running = body.running === true;
+				this.transcriptStaging.set(stagingKey, staging);
+				if (staging.parts.size < staging.partsCount) return json(res, 200, { complete: false });
+				const messages = [];
+				for (let part = 1; part <= staging.partsCount; part += 1) messages.push(...(staging.parts.get(part) ?? []));
+				let prev = 0;
+				for (const message of messages) {
+					if (!Number.isInteger(message.seq) || message.seq <= prev) return json(res, 422, failure('validation_error', 'seq must strictly increase'));
+					if (!['user', 'assistant'].includes(message.role)) return json(res, 422, failure('validation_error', 'Bad role'));
+					if (typeof message.text !== 'string' || [...message.text].length > 1_000_000) return json(res, 413, failure('payload_too_large', 'Bad text'));
+					prev = message.seq;
+				}
+				this.transcriptStaging.delete(stagingKey);
+				this.chatMessages.set(chatId, messages);
+				chat.transcript_revision = staging.revision;
+				chat.running = staging.running;
+				chat.message_count = messages.length;
+				chat.synced_at = iso(this.now());
+				return json(res, 200, { complete: true, stored_revision: chat.transcript_revision, synced_at: chat.synced_at, message_count: messages.length });
+			}
+			if (method === 'POST' && pathname === '/device/chat-attachments') {
+				if (!multipart?.file) return json(res, 422, failure('validation_error', 'No file'));
+				const data = multipart.file.data;
+				const sha = createHash('sha256').update(data).digest('hex');
+				let found = null;
+				for (const item of this.chatAttachments.values()) {
+					if (item.workspace_id === workspaceId && item.device_id === device.id && item.sha256 === sha) { found = item; break; }
+				}
+				if (!found) {
+					const caps = this.chatCapabilities.get(device.id)?.capabilities;
+					if (!caps?.attachments?.enabled) return json(res, 409, failure('chat_disabled', 'Attachments are disabled'));
+					const image = data.length >= 4 && data[0] === 0x89 && data[1] === 0x50;
+					found = {
+						id: randomUUID(), workspace_id: workspaceId, device_id: device.id, kind: image ? 'image' : 'file',
+						name: multipart.file.name || 'file', mime_type: multipart.file.type || 'application/octet-stream',
+						bytes: data.length, sha256: sha, width: image ? 1 : null, height: image ? 1 : null,
+						expires_at: iso(this.now() + 30 * 86400_000), data,
+					};
+					this.chatAttachments.set(found.id, found);
+				}
+				return json(res, 200, { attachment: this.#attachmentOut(found) });
+			}
+			chatMatch = /^\/device\/chat-attachments\/([^/]+)\/content$/.exec(pathname);
+			if (method === 'GET' && chatMatch) {
+				const item = this.chatAttachments.get(decodeURIComponent(chatMatch[1]));
+				if (!item || item.workspace_id !== workspaceId) return json(res, 404, failure('attachment_not_found', 'Attachment not found'));
+				if (Date.parse(item.expires_at) <= this.now()) return json(res, 404, failure('attachment_expired', 'Attachment expired'));
+				res.writeHead(200, { 'Content-Type': item.mime_type });
+				return res.end(item.data);
+			}
+			chatMatch = /^\/device\/chat-attachments\/([^/]+)$/.exec(pathname);
+			if (method === 'GET' && chatMatch) {
+				const item = this.chatAttachments.get(decodeURIComponent(chatMatch[1]));
+				if (!item || item.workspace_id !== workspaceId) return json(res, 404, failure('attachment_not_found', 'Attachment not found'));
+				return json(res, 200, { attachment: this.#attachmentOut(item) });
+			}
 			return json(res, 404, failure('not_found', 'Unknown route'));
 		} catch (error) {
 			return json(res, 500, failure('server_error', error.message || String(error)));
 		}
+	}
+
+	#attachmentOut(item) {
+		return {
+			id: item.id, kind: item.kind, name: item.name, mime_type: item.mime_type, bytes: item.bytes,
+			sha256: item.sha256, width: item.width ?? null, height: item.height ?? null,
+			expires_at: item.expires_at, origin: 'dsh_attachment',
+		};
+	}
+
+	/** Test helper: add a command addressed to a device. */
+	createChatCommand(deviceId, type, payload) {
+		const id = payload?.command_id ?? randomUUID();
+		const command = {
+			id, deviceId, type, payload: { ...payload, run_id: payload?.run_id ?? id }, status: 'queued',
+			createdAt: iso(this.now()), updatedAt: iso(this.now()), attempts: 0, history: [],
+		};
+		this.commands.set(id, command);
+		const workspaceId = this.devices.get(deviceId)?.workspaceId;
+		if (workspaceId) this.runs.set(`${workspaceId}:${id}`, { id, device_id: deviceId, kind: type === 'chat.start' ? 'new_chat' : type === 'chat.message' ? 'message' : 'refresh', chat_id: payload?.chat_id ?? null, text: payload?.text ?? '', status: 'queued' });
+		return command;
 	}
 }

@@ -788,3 +788,56 @@ queued / delivered → received → started → completed | failed
 | `GET /device/feed` | данные workspace со всех устройств | cursor/limit/filters |
 
 **Согласовано:** 16.12.2026. Изменения в этот контракт после начала разработки плагина — только новой версией документа с явным списком отличий.
+
+---
+
+## 16. Удалённые чаты и управление DSH (ТЗ v1.1, 2026-12-20)
+
+Раздел дополняет контракт v1.0. Он заменяет утверждение «полные переписки не отправляются на сервер»: при явно включённом на устройстве мастере «Удалённые чаты и управление» на сервер временно отправляется полный **видимый** текст переписки и видимые вложения. Рассуждения модели, `assistant/attempt`, tool-call/tool-result, системные/developer-сообщения и служебные инъекции не передаются и не хранятся. Мастер по умолчанию выключен. Нормативный документ — `docs/TZ-Asqie-remote-chats-v1.1.md`.
+
+### 16.1. Device API (Bearer device token)
+
+| Метод | Назначение |
+|---|---|
+| `PUT /device/chat-capabilities` | Снимок возможностей устройства: `enabled`, `max_parallel_runs`, `attachments{...}`, `projects[]`, `profiles[]`, `default_profile_id`, `options{agent_presets,access_modes,models}`. Публикуется при старте, смене настроек и каталогов (плагин — раз в 5 минут). |
+| `POST /device/chats/sync` | Идемпотентный upsert каталога (до 200 чатов) + `removed_local_session_ids`. Ответ: серверные `id`, `local_session_id`, `stored_revision`, `synced_at`. Связывает `chat.start` с чатом по `created_by_command_id`. |
+| `POST /device/chats/{id}/transcript` | Часть снимка видимого транскрипта: `snapshot_id, revision, part, parts, running, messages`. До 100 сообщений и 8 МиБ JSON на часть (одиночное сообщение — до 16 МиБ). Применяется атомарно после последней части; часть с `seq` строго возрастает; `role` только `user|assistant`; текст 0…1 000 000 символов, пустой допустим только с вложениями (≤20). Более старый снимок получает `409 stale_snapshot`. |
+| `POST /device/chat-attachments` | multipart, поле `file` (DSH → телефон). Принимает до 20 МиБ изображения (png/jpeg/webp/gif) и до 50 МиБ файла; идемпотентно по `sha256` внутри workspace/device. |
+| `GET /device/chat-attachments/{id}` | Метаданные вложения для импорта в DSH. |
+| `GET /device/chat-attachments/{id}/content` | `302` на короткоживущий подписанный URL (≤15 минут). Доступно вложениям этого устройства либо тем, на которые ссылается один из его запусков. |
+
+Новые команды: `chat.message`, `chat.start`, `chat.refresh`. Цепочка ack прежняя (`received → started → completed | failed`), но для `chat.*` сервер дополнительно принимает `failed` из `received`/`delivered` — до отправки промпта плагин может отказать (проект запрещён, вложение истекло). Каждый `chat.message`, `chat.start` и срабатывание расписания — запись запуска `run` с UUID (совпадает с id команды). Статусы запуска: `queued → delivered → running → completed | failed`; у расписаний также `skipped` и `cancelled`.
+
+В `chat.message` payload: `chat_id, local_session_id, text, attachments[], client_message_id, run_id`. В `chat.start`: `request_id, command_id, text, attachments[], project_key, launch{profile_id?, agent_preset?, access_mode?, model{provider,model,reasoning_effort?}}, run_id`. Плагин валидирует проект по локальному allowlist, повторно проверяет доступность режима/модели и применяет их к новой живой сессии **до первого промпта**; недоступный вариант — `failed` без тихого понижения. Для новых команд в текст сообщения служебные маркеры не добавляются; идемпотентность — через `requestId` (`source.rpcId` в DSH) и durable-состояние.
+
+### 16.2. PWA API (cookie + CSRF)
+
+- `GET /chats` — кэшированные чаты workspace: `device_id, project_key, q, timekeeping_project_id, limit, offset`; ответ содержит `items, has_more, next_offset, active_runs, server_time`.
+- `POST /chats` — новый чат (`device_id, project_key, text, attachments[], client_message_id, profile_id | launch, origin_task_id?`), `202 {run}`.
+- `GET /chats/{id}` — карточка чата, `active_runs`, `recent_runs`, `capabilities`, флаги устаревания.
+- `GET /chats/{id}/messages?before_seq=&limit=` — страница видимого транскрипта в хронологическом порядке; `messages[], has_more, next_before_seq, synced_at, running, chat`.
+- `POST /chats/{id}/messages` — `{text, attachments[], client_message_id, origin_task_id?}`, `202 {run, attachment_ids}`; пустое сообщение отклоняется; текст после trim ≤100 000 символов; идемпотентно по `client_message_id`.
+- `POST /chats/{id}/refresh` — команда `chat.refresh`; `DELETE /chats/{id}` — очистить кэш на сервере.
+- `POST /attachments` (multipart, поля `file`/`files`, `device_id?`) → `{attachments[]}`; `GET /attachments/{id}/content` → `302` на подписанный URL.
+- `GET /runs?status=active|...&chat_id=&device_id=&schedule_id=&origin_task_id=` и `GET /runs/{id}`.
+- `GET /devices/{id}/chat-capabilities` — снимок возможностей + `stale`.
+- Расписания: `GET/POST /schedules`, `GET/PATCH/DELETE /schedules/{id}`, `POST /schedules/{id}/run`, `GET /schedules/{id}/runs`.
+  Модель: `title, device_id, project_key, prompt, timing{kind: once|daily|weekly|interval|cron, time_zone(IANA), at?, time?, weekdays?(1=Пн..7=Вс), every_minutes?(≥60), cron?}, destination{mode: new_chat|existing_chat, chat_id?}, launch{default:{profile_id?,...снимок}, windows[{days[],from,to,time_zone,profile_id?...}]}, active, catch_up: latest|none`.
+  Сервер хранит расписания и сам создаёт запуски (UTC `next_run_at`); плагин их только исполняет. `catch_up:"latest"` оставляет одно самое свежее ожидающее срабатывание, старые `queued` помечает `skipped`; `none` не догоняет. «Запустить сейчас» идемпотентно по `client_message_id` и не сдвигает `next_run_at`.
+
+### 16.3. Видимый транскрипт и вложения
+
+В сообщении DTO только: `seq, role, text, created_at, turn, origin_run_id, attachments[]` и служебное `attachment_errors[{code, source_path?}]`. Вложение: `id, kind(image|file), name, mime_type, bytes, sha256, width?, height?`; для Markdown-ссылок дополнительно `source_path` (относительный путь — только для подмены ссылки при рендеринге, не для показа пользователю). Байты и base64 в JSON не входят.
+
+- `user` — только `user/message` с `data.source.kind === 'user'` и непустым текстом/видимыми вложениями.
+- `assistant` — только финальный видимый ответ завершённого хода (`turn/end`): последнее `assistant/message` хода с непустыми text-блоками; если текста нет, но есть явные видимые вложения — пузырь с пустым текстом и `seq` последнего `assistant/message`. Промежуточные реплики и ранние сообщения не откатываются.
+- Вложения: image/file-блоки пользователя и финального сообщения, локальные Markdown-ссылки внутри workspace, `deliverables/presented` этого хода. Порядок: блоки → ссылки → present; дубли по `sha256`/нормализованному пути схлопываются (приоритет блока). Внешние URL и произвольные абсолютные пути из текста не скачиваются; при недоступном файле в сообщении остаётся `attachment_errors`.
+- История берётся из полного raw-лога сессии (включая вытесненное компакцией) через публичные сервисы DSH; история не обрезается по числу сообщений/символов.
+- Временное хранение: temporary bucket `asqie_storage` (`asqie_storage.asset_manager`), запись `asqie_proactive_chat_attachment` с `expires_at` (по умолчанию 30 дней). PWA-загрузки-сироты удаляются через 24 часа; staging-части транскрипта — 24 часа. При удалении чата/устройства/очистке кэша объекты и связи удаляются; истёкшее вложение получает `attachment_expired`, текст без него не отправляется.
+- Изображения отдаются inline только с проверенным MIME (png/jpeg/webp/gif); SVG/HTML/исполняемое — `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`. Постоянных публичных URL нет; подписанный URL — ≤15 минут.
+
+### 16.4. Приватность и настройки плагина
+
+- Мастер `remoteChatsEnabled` по умолчанию `false`; включается в Settings → Asqie Proactive с явным предупреждением. При выключении синхронизация и приём `chat.*` прекращаются, сервер получает `enabled:false`, локальные чаты DSH не трогаются.
+- В `state.json` и `plugin.log` не пишутся текст переписки и байты/имена/пути вложений; хранятся только id команд/вложений, хэши, ревизии, курсоры, id чатов и служебные карты. Текст команды живёт в durable-записи до её завершения, затем вычищается. Токен — как прежде, только в защищённом хранилище ОС.
+- Профили запуска, разрешённые папки, default-профиль, лимит параллельности и таймаут настраиваются локально; сервер и PWA работают только со снимком `capabilities` и не принимают произвольные пути/модели.
