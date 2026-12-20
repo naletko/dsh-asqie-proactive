@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TokenStore, plainFileCodec, detectSafeStorageCodecSync } from '../lib/token-store.js';
+import { TokenStore, plainFileCodec, detectSafeStorageCodecSync, createMacKeychainCodec } from '../lib/token-store.js';
 
 test('plain TokenStore: write/read/clear an owner-only file', (t) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asqie-token-'));
@@ -34,7 +34,16 @@ test('TokenStore envelope refuses a token written by another protection backend 
 
 test('OS codec is detected on this platform and round-trips without storing plaintext', (t) => {
 	if (process.env.ASQIE_SKIP_OS_CODEC === '1') return;
-	const codec = detectSafeStorageCodecSync();
+	// macOS Keychain is a global slot keyed by service+account. A round-trip test
+	// against the production service would overwrite and then DELETE the real
+	// device token of the running plugin (that caused re-pairs after updates).
+	// Use a throwaway service for this test only.
+	const testService = process.platform === 'darwin'
+		? `pro.asqie.test.${process.pid}.${Date.now()}`
+		: undefined;
+	const codec = process.platform === 'darwin'
+		? createMacKeychainCodec({ service: testService })
+		: detectSafeStorageCodecSync();
 	if (!codec) return; // Linux CI or a locked-down session has no OS vault; the panel reports the file fallback.
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asqie-token-os-'));
 	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

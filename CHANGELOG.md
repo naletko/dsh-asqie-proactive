@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 — 2026-12-20
+
+- CRITICAL root cause of "must re-pair after every update on macOS": `test/token-store.test.mjs` round-tripped the *real* macOS Keychain codec, which uses the global service `pro.asqie.active` + account `device-token`. Running `npm test` overwrote the live device token with a test value and then `store.clear()` DELETED the item. Windows DPAPI is encrypted per user and has no named global slot, so Windows never lost its pairing. The test now passes an isolated `pro.asqie.test.<pid>.<ts>` service (`createMacKeychainCodec({service})`) and leaves no items behind. One more re-pair is needed for the already-deleted token; subsequent updates/tests are safe.
+- Fix: declare `attachments`, `agentPresets`, `permissionPresets`, `modelController` in Cordis `inject`. Without declarations `ctx.get()` returned undefined, so DSH image/file attachments could not be read during transcript sync (the server then rejected an attachment-only message as "Пустое сообщение без вложений") and the published capabilities had empty option catalogs. Attachment error codes are now logged (codes only, never names/paths).
+- Added a remote-chats test that uploads a DSH image block through the sync pipeline.
+
 ## 0.4.2 — 2026-12-20
 
 - UX fix after feedback: no more mandatory per-folder allowlist ticks. Every DSH project/folder already present on this computer (`workspaceRegistry` + session cwds) is `can_start: true` by default; an added DSH project is immediately startable from the PWA. The settings list is now an opt-out deny list (`remoteChatDeniedProjects`, config + `remoteChatDeniedProjects` in `updateConfig`), labelled «Запретить новые чаты в выбранных папках». Legacy `remoteChatProjects` is still accepted but no longer gates starting.

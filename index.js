@@ -37,6 +37,13 @@ export const inject = [
 	'agents',
 	'workspaceRegistry',
 	'workingDirectory',
+	// Used by the remote chats runtime. Without these declarations Cordis
+	// returns undefined from ctx.get() and attachment upload / launch options
+	// silently degrade (that caused attachment-only transcript sync to fail).
+	'agentPresets',
+	'permissionPresets',
+	'modelController',
+	'attachments',
 ];
 
 function getService(ctx, serviceName) {

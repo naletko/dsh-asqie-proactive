@@ -552,3 +552,29 @@ test('image sniffing, dimensions and MIME guessing use content, not just the fil
 	assert.equal(guessMimeType(PNG, 'actually.txt'), 'image/png');
 	assert.equal(guessMimeType(Buffer.from('hello'), 'archive.bin'), 'application/octet-stream');
 });
+
+test('DSH image block attachments are uploaded and appear in the transcript', async (t) => {
+	const env = await setup(t);
+	const { runtime, server, service, store } = env;
+	runtime.images.set('dsh-img-1', PNG);
+	addSession(runtime, 'sess-img', [
+		{ type: 'turn/start', seq: 1, time: 1790000001000, data: { turn: 1 } },
+		{ type: 'user/message', seq: 2, time: 1790000002000, data: { content: [{ type: 'image', attachment: { attachmentId: 'dsh-img-1', mediaType: 'image/png', bytes: PNG.length, width: 1, height: 1, name: 'shot.png' } }], source: { kind: 'user' }, role: 'user' } },
+		{ type: 'assistant/message', seq: 3, time: 1790000003000, data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: 'Вижу скриншот.' }] } } },
+		{ type: 'turn/end', seq: 4, time: 1790000004000, data: { turn: 1, reason: { kind: 'completed' } } },
+	], { title: 'Чат с картинкой' });
+	await service.updateConfig({ remoteChatsEnabled: true });
+	await service.remote.refreshCapabilities();
+	await service.remote.syncCatalog();
+	const ok = await service.remote.syncTranscript('sess-img');
+	assert.equal(ok, true);
+	const chatId = store.read().remote.serverIds['sess-img'];
+	const messages = server.chatMessages.get(chatId);
+	assert.equal(messages.length, 2);
+	assert.equal(messages[0].attachments.length, 1);
+	assert.equal(messages[0].attachments[0].kind, 'image');
+	assert.equal(messages[0].attachments[0].name, 'shot.png');
+	assert.equal(messages[0].attachments[0].bytes, PNG.length);
+	assert.match(messages[0].attachments[0].sha256, /^[0-9a-f]{64}$/);
+	assert.equal([...server.chatAttachments.values()].length, 1);
+});
