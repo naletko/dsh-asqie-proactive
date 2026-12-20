@@ -82,8 +82,8 @@ window.__ModuleLoader__.load({
 				remoteWarn: 'Предупреждение: полный видимый текст переписки и видимые вложения (включая возможные секреты, код и файлы из ответов) временно сохраняются на сервере Asqie и в R2 (до 30 дней). Рассуждения модели и вызовы инструментов не отправляются. Включайте, только если понимаете риск. По умолчанию функция выключена.',
 				remoteMaxLabel: 'Одновременных ходов, 1–8',
 				remoteTimeoutLabel: 'Таймаут ожидания хода, минут',
-				remoteProjectsLabel: 'Проекты, где разрешено начинать новые чаты',
-				remoteNoProjects: 'Список папок появится после сохранения и синхронизации с сервером. Нажмите «Сохранить» и обновите состояние.',
+				remoteProjectsLabel: 'Запретить новые чаты в выбранных папках',
+				remoteNoProjects: 'В DSH на этом компьютере пока нет добавленных папок/проектов. Добавьте проект в DSH и обновите состояние.',
 				remoteProfilesLabel: 'Профили запуска',
 				remoteProfileTitle: 'Название',
 				remoteProfileTier: 'Метка экономики',
@@ -95,6 +95,7 @@ window.__ModuleLoader__.load({
 				remoteAddProfile: 'Добавить профиль',
 				remoteRemove: 'Удалить',
 				remoteAutoWarning: 'Auto review экспериментальный: каждый проверяемый вызов инструмента — дополнительный запрос к той же модели сессии и расход токенов. Он не является жёсткой песочницей и может ошибочно разрешать действия.',
+				remoteProjectsHint: 'Все папки и проекты, уже добавленные в DSH на этом компьютере, доступны для новых чатов из PWA — галочки не нужны. Отметьте папку ниже, только если хотите её запретить.',
 				remoteHint: 'Профили и папки настраиваются здесь, на компьютере. PWA выбирает только из опубликованных возможностей. Сообщения и вложения синхронизируются, пока переключатель включён.',
 				remoteEnabledState: 'Удалённые чаты включены.',
 				remoteDisabledState: 'Удалённые чаты выключены: переписка не отправляется на сервер.',
@@ -199,8 +200,8 @@ window.__ModuleLoader__.load({
 				remoteWarn: 'Warning: the full visible message text and visible attachments (including possible secrets, code and files from answers) are temporarily stored on the Asqie server and in R2 (up to 30 days). Model reasoning and tool calls are not sent. Enable only if you understand the risk. The feature is off by default.',
 				remoteMaxLabel: 'Concurrent turns, 1–8',
 				remoteTimeoutLabel: 'Turn wait timeout, minutes',
-				remoteProjectsLabel: 'Projects where starting new chats is allowed',
-				remoteNoProjects: 'The folder list appears after saving and syncing with the server. Click Save and refresh the state.',
+				remoteProjectsLabel: 'Deny new chats in selected folders',
+				remoteNoProjects: 'DSH on this computer has no added folders/projects yet. Add a project in DSH and refresh.',
 				remoteProfilesLabel: 'Launch profiles',
 				remoteProfileTitle: 'Title',
 				remoteProfileTier: 'Economy label',
@@ -212,6 +213,7 @@ window.__ModuleLoader__.load({
 				remoteAddProfile: 'Add profile',
 				remoteRemove: 'Remove',
 				remoteAutoWarning: 'Auto review is experimental: every reviewed tool call is an extra request to the same session model and spends tokens. It is not a hard sandbox and may allow actions by mistake.',
+				remoteProjectsHint: 'Every folder/project already added to DSH on this computer is available for new chats from the PWA — no ticks needed. Tick a folder below only to deny it.',
 				remoteHint: 'Profiles and folders are configured here, on the computer. The PWA only picks from published capabilities. Messages and attachments are synced while the switch is on.',
 				remoteEnabledState: 'Remote chats are enabled.',
 				remoteDisabledState: 'Remote chats are off: conversations are not uploaded.',
@@ -402,7 +404,7 @@ window.__ModuleLoader__.load({
 				if (remoteEnabledDraft === null) setRemoteEnabledDraft(state.config ? state.config.remoteChatsEnabled === true : false);
 				if (remoteMaxDraft === null) setRemoteMaxDraft(state.config ? (state.config.remoteChatsMaxParallel ?? 4) : 4);
 				if (remoteTimeoutDraft === null) setRemoteTimeoutDraft(state.config ? (state.config.remoteChatTimeoutMinutes ?? 240) : 240);
-				if (remoteProjectsDraft === null) setRemoteProjectsDraft(state.config && Array.isArray(state.config.remoteChatProjects) ? [...state.config.remoteChatProjects] : []);
+				if (remoteProjectsDraft === null) setRemoteProjectsDraft(state.config && Array.isArray(state.config.remoteChatDeniedProjects) ? [...state.config.remoteChatDeniedProjects] : []);
 				if (remoteProfilesDraft === null) setRemoteProfilesDraft(state.config && Array.isArray(state.config.remoteChatProfiles) ? JSON.parse(JSON.stringify(state.config.remoteChatProfiles)) : []);
 				if (remoteDefaultDraft === null) setRemoteDefaultDraft(state.config ? (state.config.remoteChatDefaultProfileId || 'default') : 'default');
 			}, [state, serverDraft, autoDraft, intervalDraft, liveDraft, liveMinutesDraft, questionsDraft, remoteEnabledDraft, remoteMaxDraft, remoteTimeoutDraft, remoteProjectsDraft, remoteProfilesDraft, remoteDefaultDraft]);
@@ -726,6 +728,7 @@ window.__ModuleLoader__.load({
 								}))),
 						h('div', { className: 'asq-field' },
 							h('span', { className: 'asq-label' }, dict.remoteProjectsLabel),
+							h('p', { className: 'asq-hint' }, dict.remoteProjectsHint),
 							knownRemoteProjects.length === 0 ? h('p', { className: 'asq-hint' }, dict.remoteNoProjects) : null,
 							knownRemoteProjects.map((project) => h('label', { key: project.project_key, className: 'asq-check' },
 								h('input', {
@@ -835,7 +838,7 @@ window.__ModuleLoader__.load({
 											remoteChatsEnabled: remoteEnabledDraft === null ? Boolean(config && config.remoteChatsEnabled) : remoteEnabledDraft,
 											remoteChatsMaxParallel: maxRuns,
 											remoteChatTimeoutMinutes: timeoutMinutes,
-											remoteChatProjects: selectedRemoteProjects,
+											remoteChatDeniedProjects: selectedRemoteProjects,
 											remoteChatProfiles: remoteProfileList,
 											remoteChatDefaultProfileId: remoteDefaultDraft || (remoteProfileList[0] && remoteProfileList[0].id) || 'default',
 										}),
@@ -843,7 +846,7 @@ window.__ModuleLoader__.load({
 									setRemoteEnabledDraft(body.config ? body.config.remoteChatsEnabled === true : remoteEnabledDraft);
 									setRemoteMaxDraft(body.config ? body.config.remoteChatsMaxParallel : maxRuns);
 									setRemoteTimeoutDraft(body.config ? body.config.remoteChatTimeoutMinutes : timeoutMinutes);
-									setRemoteProjectsDraft(body.config && Array.isArray(body.config.remoteChatProjects) ? [...body.config.remoteChatProjects] : selectedRemoteProjects);
+									setRemoteProjectsDraft(body.config && Array.isArray(body.config.remoteChatDeniedProjects) ? [...body.config.remoteChatDeniedProjects] : selectedRemoteProjects);
 									setRemoteProfilesDraft(body.config && Array.isArray(body.config.remoteChatProfiles) ? JSON.parse(JSON.stringify(body.config.remoteChatProfiles)) : remoteProfileList);
 									setRemoteDefaultDraft(body.config ? body.config.remoteChatDefaultProfileId : remoteDefaultDraft);
 									setNotice(dict.saved);

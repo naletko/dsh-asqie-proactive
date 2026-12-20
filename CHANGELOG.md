@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2 — 2026-12-20
+
+- UX fix after feedback: no more mandatory per-folder allowlist ticks. Every DSH project/folder already present on this computer (`workspaceRegistry` + session cwds) is `can_start: true` by default; an added DSH project is immediately startable from the PWA. The settings list is now an opt-out deny list (`remoteChatDeniedProjects`, config + `remoteChatDeniedProjects` in `updateConfig`), labelled «Запретить новые чаты в выбранных папках». Legacy `remoteChatProjects` is still accepted but no longer gates starting.
+- `chat.start` validates `project_key` only against known local DSH projects and the deny list; still no arbitrary path from the network.
+- Tests updated: capabilities/start tests assert default-all + deny; docs (README/README.en, contract §16 both copies) and PWA wording updated.
+- Bump 0.4.2 so installs see the change.
+
+
 ## 0.4.0 — 2026-12-20
 
 - Remote chats (TZ v1.1): opt-in master switch; visible transcript sync (full raw-log history, only user messages and the final visible assistant answer per completed turn, no reasoning/tools/attempts/system), attachments in both directions and server-side temporary storage, capability/project/profile publishing, `chat.message`/`chat.start`/`chat.refresh`, new-chat launch options (agent preset, session-local model/effort via `agent.model.select`, permission presets including live Auto review only when registered), and server-side scheduled runs.

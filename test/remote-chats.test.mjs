@@ -150,18 +150,17 @@ function addSession(runtime, id, events, options = {}) {
 	runtime.titles[id] = options.title ?? 'Тестовый чат';
 }
 
-test('capabilities publish only allowed start projects and available options', async (t) => {
+test('all known DSH projects are startable by default; denied folders are excluded', async (t) => {
 	const env = await setup(t);
 	const { runtime, server, service, store } = env;
 	addSession(runtime, 'sess-1', tools, { summary: { updatedAt: 1790000100000 } });
-	// A second known folder, not in the allowlist.
+	// A second known DSH folder, also startable without any extra tick.
 	const other = '/tmp/asqie-remote-other';
 	runtime.workspaces.push({ id: 'ws-2', path: other, title: 'Other' });
 
 	await service.updateConfig({
 		remoteChatsEnabled: true,
 		remoteChatsMaxParallel: 2,
-		remoteChatProjects: ['dsh-' + createHash('sha256').update(path.resolve(cwd)).digest('hex').slice(0, 24)],
 	});
 	await service.remote.refreshCapabilities();
 	const record = server.chatCapabilities.get(env.deviceId);
@@ -176,13 +175,20 @@ test('capabilities publish only allowed start projects and available options', a
 	assert.equal(demo.can_start, true);
 	assert.equal(demo.can_read, true);
 	const otherProject = caps.projects.find((p) => p.project_path === other);
-	assert.equal(otherProject.can_start, false);
+	assert.equal(otherProject.can_start, true, 'adding a DSH project is enough; no allowlist tick');
 	assert.deepEqual(caps.options.agent_presets, [{ id: 'standard', title: 'Стандарт' }]);
 	assert.equal(caps.options.access_modes.find((m) => m.id === 'auto').experimental, true);
 	assert.deepEqual(caps.options.models[0].reasoning_efforts, ['low', 'high']);
 	assert.equal(caps.profiles[0].id, 'default');
 	assert.equal(caps.profiles[0].available, true);
 	assert.equal(caps.default_profile_id, 'default');
+	// Opt-out: denying one folder excludes only that folder.
+	const otherKey = 'dsh-' + createHash('sha256').update(path.resolve(other)).digest('hex').slice(0, 24);
+	await service.updateConfig({ remoteChatDeniedProjects: [otherKey] });
+	await service.remote.refreshCapabilities();
+	const deniedCaps = server.chatCapabilities.get(env.deviceId).capabilities;
+	assert.equal(deniedCaps.projects.find((p) => p.project_path === other).can_start, false);
+	assert.equal(deniedCaps.projects.find((p) => p.project_path === cwd).can_start, true);
 	// Turning the feature off republishes enabled:false.
 	await service.updateConfig({ remoteChatsEnabled: false });
 	await service.remote.refreshCapabilities();
@@ -355,7 +361,6 @@ test('chat.start validates the allowlist, applies preset/access/model before the
 	const projectKey = 'dsh-' + createHash('sha256').update(path.resolve(cwd)).digest('hex').slice(0, 24);
 	await service.updateConfig({
 		remoteChatsEnabled: true,
-		remoteChatProjects: [projectKey],
 		remoteChatProfiles: [
 			{ id: 'default', title: 'Обычный', tier: 'standard', options: { agent_preset: 'standard', access_mode: 'workspace-write', model: { provider: 'p', model: 'm', reasoning_effort: 'low' } } },
 			{ id: 'auto', title: 'Auto', tier: 'strong', options: { access_mode: 'auto', model: { provider: 'p', model: 'm', reasoning_effort: 'high' } } },
@@ -403,7 +408,7 @@ test('chat.start fails explicitly when the requested auto mode is no longer avai
 	const env = await setup(t);
 	const { runtime, server, service, store, deviceId } = env;
 	const projectKey = 'dsh-' + createHash('sha256').update(path.resolve(cwd)).digest('hex').slice(0, 24);
-	await service.updateConfig({ remoteChatsEnabled: true, remoteChatProjects: [projectKey] });
+	await service.updateConfig({ remoteChatsEnabled: true });
 	await service.remote.refreshCapabilities();
 	runtime.permissions = { defaultPreset: 'workspace-write', options: [{ id: 'workspace-write', title: 'WS' }] };
 	const command = server.createChatCommand(deviceId, 'chat.start', {
