@@ -408,7 +408,7 @@ test('revoked device token: 401 clears the token and marks the device revoked', 
 	assert.match(summary.poll.lastError, /отключено/);
 });
 
-test('proactive analysis: only real user + assistant text reaches the LLM and remote feed; cursors prevent duplicates', async (t) => {
+test('debrief: only real user + assistant text reaches the model; archivist proposals are ignored; cursors prevent duplicates', async (t) => {
 	const env = await setup(t);
 	await pair(env);
 	const now = Date.now();
@@ -431,8 +431,9 @@ test('proactive analysis: only real user + assistant text reaches the LLM and re
 	const result = await env.service.analyze({ manual: true });
 	assert.equal(result.ok, true);
 	assert.equal(result.entries, 1);
-	assert.equal(result.proposals, 1);
+	assert.equal(result.proposals, 0, 'the debrief call must never publish ideas');
 	assert.equal(env.runtime.llmCalls.length, 1);
+	assert.match(env.runtime.llmCalls[0].system, /ИДЕИ НЕ ПРЕДЛАГАЙ/);
 	const prompt = env.runtime.llmCalls[0].user;
 	assert.match(prompt, /Проверь description у категорий каталога/);
 	assert.match(prompt, /12 категорий нет description/);
@@ -444,20 +445,17 @@ test('proactive analysis: only real user + assistant text reaches the LLM and re
 	assert.equal(entry.project_key, [...env.server.projects.keys()][0].split(':')[2]);
 	assert.equal(entry.local_session_id, 'session-1');
 	assert.equal(entry.kind, 'result');
-	const proposal = [...env.server.proposals.values()][0];
-	assert.equal(proposal.local_session_id, 'session-1');
-	assert.equal(proposal.status, 'new');
-	assert.equal(env.server.pushEvents.filter((e) => e.type === 'proposal.created').length, 1);
+	assert.equal(env.server.proposals.size, 0, 'proposals in a debrief answer are ignored; the idea gate is separate');
 	// Second run: no new messages → no second LLM call and no duplicates.
 	const second = await env.service.analyze({ manual: true });
 	assert.equal(second.ok, true);
 	assert.equal(second.entries, 0);
 	assert.equal(env.runtime.llmCalls.length, 1);
 	assert.equal(env.server.entries.size, 1);
-	assert.equal(env.server.proposals.size, 1);
+	assert.equal(env.server.proposals.size, 0);
 });
 
-test('running sessions wait; after finishing, their messages are summarized once', async (t) => {
+test('running sessions wait; after finishing, a manual debrief summarizes their messages once', async (t) => {
 	const env = await setup(t);
 	await pair(env);
 	const now = Date.now();
@@ -471,9 +469,9 @@ test('running sessions wait; after finishing, their messages are summarized once
 	assert.equal(first.ok, true);
 	assert.equal(first.sessions, 0);
 	assert.equal(env.runtime.llmCalls.length, 0);
-	assert.equal(env.service.store.read().cursors['session-2'].pendingRunning, true);
+	assert.equal(env.service.store.read().cursors['session-2'], undefined);
 	env.runtime.sessions[0].running = false;
-	env.runtime.sessions[0].updatedAt = now + 1000; // time moves on; updatedAt alone may not, pendingRunning triggers anyway
+	env.runtime.sessions[0].updatedAt = now + 1000; // a manual pass does not wait for the quiet period
 	const second = await env.service.analyze({ manual: true });
 	assert.equal(second.ok, true);
 	assert.equal(second.sessions, 1);

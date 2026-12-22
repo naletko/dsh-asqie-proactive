@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {
 	normalizeTranscript, transportMessage, publicAttachment, textOfBlocks, extractLocalLinks,
 	TRANSCRIPT_TEXT_LIMIT,
@@ -113,8 +114,8 @@ test('user attachments, final assistant blocks, local Markdown links and present
 	assert.deepEqual(keys, [
 		'att:image:dsh-img-5',
 		'att:file:dsh-file-5',
-		`path:${cwd}/docs/out.md`,
-		`path:${cwd}/assets/pic.png`,
+		`path:${path.resolve(cwd, 'docs', 'out.md')}`,
+		`path:${path.resolve(cwd, 'assets', 'pic.png')}`,
 	]);
 	const md = answer.attachments.find((a) => a.name === 'out.md');
 	assert.equal(md.source_path, 'docs/out.md');

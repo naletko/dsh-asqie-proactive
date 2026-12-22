@@ -9,6 +9,7 @@ import { StateStore } from '../lib/store.js';
 import { TokenStore } from '../lib/token-store.js';
 import { AsqieService } from '../lib/service.js';
 import { buildTranscriptParts, sniffImageType, imageDimensions, guessMimeType } from '../lib/remote-chats.js';
+import { projectKeyForPath } from '../lib/projects.js';
 
 const tools = JSON.parse(fs.readFileSync(new URL('./fixtures/transcript-tools.json', import.meta.url), 'utf8'));
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'asqie-remote-cwd-'));
@@ -155,7 +156,7 @@ test('all known DSH projects are startable by default; denied folders are exclud
 	const { runtime, server, service, store } = env;
 	addSession(runtime, 'sess-1', tools, { summary: { updatedAt: 1790000100000 } });
 	// A second known DSH folder, also startable without any extra tick.
-	const other = '/tmp/asqie-remote-other';
+	const other = path.join(os.tmpdir(), 'asqie-remote-other');
 	runtime.workspaces.push({ id: 'ws-2', path: other, title: 'Other' });
 
 	await service.updateConfig({
@@ -183,7 +184,7 @@ test('all known DSH projects are startable by default; denied folders are exclud
 	assert.equal(caps.profiles[0].available, true);
 	assert.equal(caps.default_profile_id, 'default');
 	// Opt-out: denying one folder excludes only that folder.
-	const otherKey = 'dsh-' + createHash('sha256').update(path.resolve(other)).digest('hex').slice(0, 24);
+	const otherKey = projectKeyForPath(other);
 	await service.updateConfig({ remoteChatDeniedProjects: [otherKey] });
 	await service.remote.refreshCapabilities();
 	const deniedCaps = server.chatCapabilities.get(env.deviceId).capabilities;
@@ -234,7 +235,7 @@ test('catalog skips subagent, side and empty draft sessions and syncs catalog fi
 	const chat = chats[0];
 	assert.equal(chat.title, 'Тестовый чат');
 	assert.equal(chat.project_path, cwd);
-	assert.equal(chat.project_key, 'dsh-' + createHash('sha256').update(path.resolve(cwd)).digest('hex').slice(0, 24));
+	assert.equal(chat.project_key, projectKeyForPath(cwd));
 	assert.equal(chat.transcript_revision, null);
 	assert.equal(service.store.read().remote.serverIds['sess-1'], chat.id);
 
@@ -358,7 +359,7 @@ test('chat.message fails before prompting when an attachment is expired or unava
 test('chat.start validates the allowlist, applies preset/access/model before the first prompt and links the created chat', async (t) => {
 	const env = await setup(t);
 	const { runtime, server, service, store, deviceId } = env;
-	const projectKey = 'dsh-' + createHash('sha256').update(path.resolve(cwd)).digest('hex').slice(0, 24);
+	const projectKey = projectKeyForPath(cwd);
 	await service.updateConfig({
 		remoteChatsEnabled: true,
 		remoteChatProfiles: [
@@ -407,7 +408,7 @@ test('chat.start validates the allowlist, applies preset/access/model before the
 test('chat.start fails explicitly when the requested auto mode is no longer available', async (t) => {
 	const env = await setup(t);
 	const { runtime, server, service, store, deviceId } = env;
-	const projectKey = 'dsh-' + createHash('sha256').update(path.resolve(cwd)).digest('hex').slice(0, 24);
+	const projectKey = projectKeyForPath(cwd);
 	await service.updateConfig({ remoteChatsEnabled: true });
 	await service.remote.refreshCapabilities();
 	runtime.permissions = { defaultPreset: 'workspace-write', options: [{ id: 'workspace-write', title: 'WS' }] };

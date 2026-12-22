@@ -51,14 +51,22 @@ window.__ModuleLoader__.load({
 				outboxPending: 'к отправке',
 				outboxFailed: 'с ошибкой',
 				commandsActive: 'команд в работе',
-				autoTitle: 'Проактивный анализ',
-				autoLabel: 'Автоматически собирать сводки из свежих чатов',
-				intervalLabel: 'Как часто анализировать, минут',
+				autoTitle: 'Фоновый разбор работы',
+				autoLabel: 'Собирать сводки после того, как работа в проекте затихла',
+				quietLabel: 'Тишина проекта, минут',
+				offPeakLabel: 'Только в дешёвые часы DeepSeek (в Минске)',
+				offPeakHint: 'Официальный непиковый тариф DeepSeek: пн–пт по Минску 00:00–04:00, 07:00–09:00 и 13:00–24:00; выходные — круглосуточно. В эти часы токены вдвое дешевле. Ручной запуск работает сразу.',
+				ideasLabel: 'Предлагать идеи после сводки',
+				ideasPerDayLabel: 'Идей на проект в день, 0–10',
+				ideasHint: 'Идея — только после успешной сводки, когда проект всё ещё тихий. Отдельная проверка отбрасывает уже сделанное, запланированное, отклонённое и повторы прежних идей, включая идеи с других устройств.',
+				ideasError: 'Укажите целое число от 0 до 10.',
 				save: 'Сохранить настройки',
 				saving: 'Сохраняю…',
 				updating: 'Обновляю…',
 				saved: 'Настройки сохранены.',
 				intervalError: 'Укажите целое число минут от 1 до 1440.',
+				cheapNow: 'Сейчас дешёвые часы DeepSeek — фоновый анализ разрешён.',
+				peakWait: 'Сейчас пиковые часы DeepSeek. Следующее окно для фонового анализа: {time}.',
 				liveTitle: 'Живые подтверждения инструментов',
 				liveLabel: 'Присылать подтверждения в Asqie',
 				liveMinutesLabel: 'Срок подтверждения, минут',
@@ -108,10 +116,11 @@ window.__ModuleLoader__.load({
 				actionDone: 'Готово.',
 				checkDone: 'Сервер проверен, очередь команд получена.',
 				analysisResult: 'Анализ — сессий: {sessions}, записей: {entries}, идей: {proposals}.',
-				analysisEmpty: 'Свежих завершённых чатов для анализа нет.',
+				analysisEmpty: 'Новых завершённых сообщений для сводки нет.',
 				lastError: 'Последняя ошибка',
 				pollError: 'Ошибка связи с сервером',
 				analysisError: 'Ошибка анализа (локальная модель)',
+				ideaError: 'Ошибка проверки идей (локальная модель)',
 				pausedNotice: 'Автоматические опросы сервера и анализ приостановлены. Кнопки «Проверить сейчас» и «Анализировать сейчас» работают вручную.',
 				inactiveNotice: 'Доступ приостановлен или истёк. Локальные данные сохранены; плагин сам проверит доступ позже и продолжит работу, когда он снова активен.',
 				revokedNotice: 'Устройство отключено на сервере. Привяжите его заново новым кодом из PWA.',
@@ -169,14 +178,22 @@ window.__ModuleLoader__.load({
 				outboxPending: 'to send',
 				outboxFailed: 'failed',
 				commandsActive: 'commands in progress',
-				autoTitle: 'Proactive analysis',
-				autoLabel: 'Summarize fresh chats automatically',
-				intervalLabel: 'Analyze every, minutes',
+				autoTitle: 'Background work debrief',
+				autoLabel: 'Summarize after work goes quiet in a project',
+				quietLabel: 'Project quiet period, minutes',
+				offPeakLabel: 'Only during DeepSeek off-peak hours (Minsk time)',
+				offPeakHint: 'Official DeepSeek off-peak pricing: Mon–Fri Minsk 00:00–04:00, 07:00–09:00 and 13:00–24:00; weekends all day. Tokens cost half in these hours. Manual runs start immediately.',
+				ideasLabel: 'Suggest ideas after a debrief',
+				ideasPerDayLabel: 'Ideas per project per day, 0–10',
+				ideasHint: 'An idea is considered only after a successful debrief while the project is still quiet. A separate review rejects already done, planned or declined work, obvious advice and paraphrases of previous ideas, including ideas from other devices.',
+				ideasError: 'Enter a whole number from 0 to 10.',
 				save: 'Save settings',
 				saving: 'Saving…',
 				updating: 'Refreshing…',
 				saved: 'Settings saved.',
 				intervalError: 'Enter a whole number of minutes from 1 to 1440.',
+				cheapNow: 'DeepSeek off-peak hours now — background analysis is allowed.',
+				peakWait: 'DeepSeek peak hours now. The next background window starts at {time}.',
 				liveTitle: 'Live tool approvals',
 				liveLabel: 'Send approvals to Asqie',
 				liveMinutesLabel: 'Approval lifetime, minutes',
@@ -226,10 +243,11 @@ window.__ModuleLoader__.load({
 				actionDone: 'Done.',
 				checkDone: 'Server checked, command queue received.',
 				analysisResult: 'Analysis — sessions: {sessions}, entries: {entries}, ideas: {proposals}.',
-				analysisEmpty: 'No fresh finished chats to analyze.',
+				analysisEmpty: 'No new finished messages to debrief.',
 				lastError: 'Last error',
 				pollError: 'Server connection error',
 				analysisError: 'Analysis error (local model)',
+				ideaError: 'Idea review error (local model)',
 				pausedNotice: 'Automatic server polling and analysis are paused. Check now and Analyze now still run manually.',
 				inactiveNotice: 'Access is suspended or expired. Local data is kept; the plugin will probe access again and resume when it is active.',
 				revokedNotice: 'The device was revoked on the server. Pair it again with a new code from the PWA.',
@@ -361,7 +379,10 @@ window.__ModuleLoader__.load({
 			const [serverDraft, setServerDraft] = useState(null);
 			const [codeDraft, setCodeDraft] = useState('');
 			const [autoDraft, setAutoDraft] = useState(null);
-			const [intervalDraft, setIntervalDraft] = useState(null);
+			const [quietDraft, setQuietDraft] = useState(null);
+			const [offPeakDraft, setOffPeakDraft] = useState(null);
+			const [ideasDraft, setIdeasDraft] = useState(null);
+			const [ideasPerDayDraft, setIdeasPerDayDraft] = useState(null);
 			const [liveDraft, setLiveDraft] = useState(null);
 			const [liveMinutesDraft, setLiveMinutesDraft] = useState(null);
 			const [questionsDraft, setQuestionsDraft] = useState(null);
@@ -397,7 +418,10 @@ window.__ModuleLoader__.load({
 				if (!state) return;
 				if (serverDraft === null) setServerDraft(state.serverUrl || '');
 				if (autoDraft === null) setAutoDraft(state.config ? state.config.autoSummarize !== false : true);
-				if (intervalDraft === null) setIntervalDraft(state.config ? state.config.analyzeEveryMinutes : 15);
+				if (quietDraft === null) setQuietDraft(state.config ? (state.config.analysisQuietMinutes ?? 120) : 120);
+				if (offPeakDraft === null) setOffPeakDraft(state.config ? state.config.analysisOffPeakOnly !== false : true);
+				if (ideasDraft === null) setIdeasDraft(state.config ? state.config.ideasEnabled !== false : true);
+				if (ideasPerDayDraft === null) setIdeasPerDayDraft(state.config ? (state.config.maxIdeasPerProjectPerDay ?? 2) : 2);
 				if (liveDraft === null) setLiveDraft(state.config ? state.config.liveApprovals !== false : true);
 				if (liveMinutesDraft === null) setLiveMinutesDraft(state.config ? (state.config.liveApprovalTtlMinutes ?? 15) : 15);
 				if (questionsDraft === null) setQuestionsDraft(state.config ? state.config.userQuestions !== false : true);
@@ -407,7 +431,7 @@ window.__ModuleLoader__.load({
 				if (remoteProjectsDraft === null) setRemoteProjectsDraft(state.config && Array.isArray(state.config.remoteChatDeniedProjects) ? [...state.config.remoteChatDeniedProjects] : []);
 				if (remoteProfilesDraft === null) setRemoteProfilesDraft(state.config && Array.isArray(state.config.remoteChatProfiles) ? JSON.parse(JSON.stringify(state.config.remoteChatProfiles)) : []);
 				if (remoteDefaultDraft === null) setRemoteDefaultDraft(state.config ? (state.config.remoteChatDefaultProfileId || 'default') : 'default');
-			}, [state, serverDraft, autoDraft, intervalDraft, liveDraft, liveMinutesDraft, questionsDraft, remoteEnabledDraft, remoteMaxDraft, remoteTimeoutDraft, remoteProjectsDraft, remoteProfilesDraft, remoteDefaultDraft]);
+			}, [state, serverDraft, autoDraft, quietDraft, offPeakDraft, ideasDraft, ideasPerDayDraft, liveDraft, liveMinutesDraft, questionsDraft, remoteEnabledDraft, remoteMaxDraft, remoteTimeoutDraft, remoteProjectsDraft, remoteProfilesDraft, remoteDefaultDraft]);
 
 			const run = async (label, action, onDone) => {
 				setBusy(label);
@@ -437,7 +461,10 @@ window.__ModuleLoader__.load({
 					setCodeDraft('');
 					setServerDraft(body.serverUrl || null);
 					setAutoDraft(null);
-					setIntervalDraft(null);
+					setQuietDraft(null);
+					setOffPeakDraft(null);
+					setIdeasDraft(null);
+					setIdeasPerDayDraft(null);
 					setLiveDraft(null);
 					setLiveMinutesDraft(null);
 					setQuestionsDraft(null);
@@ -468,7 +495,7 @@ window.__ModuleLoader__.load({
 			const commands = state && state.commands;
 			const tokenStorage = state && state.tokenStorage;
 			const canAct = paired;
-			const config = state && state.config ? state.config : { autoSummarize: true, analyzeEveryMinutes: 15, pollIntervalSeconds: 5, liveApprovals: true, liveApprovalTtlMinutes: 15, userQuestions: true };
+			const config = state && state.config ? state.config : { autoSummarize: true, analysisQuietMinutes: 120, analysisOffPeakOnly: true, ideasEnabled: true, maxIdeasPerProjectPerDay: 2, pollIntervalSeconds: 5, liveApprovals: true, liveApprovalTtlMinutes: 15, userQuestions: true };
 			const live = state && state.liveApprovals;
 			const liveStateText = !live ? '' : (!live.enabled ? dict.liveStateOff : live.serverUnsupported ? dict.liveStateUnsupported : live.available ? dict.liveStateOn : dict.liveStateUnavailable);
 			const questions = state && state.userQuestions;
@@ -512,8 +539,10 @@ window.__ModuleLoader__.load({
 					h('p', { className: 'asq-hint' },
 						`${dict.queue}: ${dict.outboxPending} ${outbox ? outbox.pending : 0}${outbox && outbox.failed ? ` · ${dict.outboxFailed} ${outbox.failed}` : ''} · ${dict.commandsActive}: ${commands ? commands.active : 0}`),
 					analysis && analysis.lastSummary && !analysis.lastSummary.empty ? h('p', { className: 'asq-hint' }, format(dict.analysisResult, { sessions: analysis.lastSummary.sessions ?? 0, entries: analysis.lastSummary.entries ?? 0, proposals: analysis.lastSummary.proposals ?? 0 })) : null,
+					analysis && config.analysisOffPeakOnly !== false ? h('p', { className: 'asq-hint' }, analysis.cheapNow ? dict.cheapNow : format(dict.peakWait, { time: timeText(analysis.nextCheapAt, dict.never) })) : null,
 					poll && poll.lastError ? h('p', { className: 'asq-error' }, `${dict.pollError}: ${poll.lastError}`) : null,
 					analysis && analysis.lastError ? h('p', { className: 'asq-error' }, `${dict.analysisError}: ${analysis.lastError}`) : null,
+					analysis && analysis.lastIdeaError ? h('p', { className: 'asq-error' }, `${dict.ideaError}: ${analysis.lastIdeaError}`) : null,
 					outbox && outbox.lastError && outbox.failed > 0 ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${outbox.lastError}`) : null,
 					commands && commands.lastError ? h('p', { className: 'asq-error' }, `${dict.lastError}: ${commands.lastError}`) : null) : null,
 
@@ -560,29 +589,67 @@ window.__ModuleLoader__.load({
 							disabled: pendingBusy, onChange: (event) => { setAutoDraft(event.target.checked); setNotice(''); setError(''); },
 						}),
 						h('span', null, dict.autoLabel)),
-					h('div', { className: 'asq-inline' },
-						h('label', { className: 'asq-field', htmlFor: 'asq-interval' },
-							h('span', { className: 'asq-label' }, dict.intervalLabel),
-							h('input', {
-								id: 'asq-interval', className: 'asq-input', type: 'number', min: 1, max: 1440, step: 1,
-								value: intervalDraft === null ? config.analyzeEveryMinutes : intervalDraft,
-								disabled: pendingBusy,
-								onChange: (event) => { setIntervalDraft(event.target.value); setNotice(''); setError(''); },
-							})),
+					h('label', { className: 'asq-field', htmlFor: 'asq-quiet', style: { marginTop: 8, maxWidth: 320 } },
+						h('span', { className: 'asq-label' }, dict.quietLabel),
+						h('input', {
+							id: 'asq-quiet', className: 'asq-input', type: 'number', min: 1, max: 1440, step: 1,
+							value: quietDraft === null ? (config.analysisQuietMinutes ?? 120) : quietDraft,
+							disabled: pendingBusy,
+							onChange: (event) => { setQuietDraft(event.target.value); setNotice(''); setError(''); },
+						})),
+					h('label', { className: 'asq-check' },
+						h('input', {
+							type: 'checkbox', checked: offPeakDraft === null ? config.analysisOffPeakOnly !== false : offPeakDraft,
+							disabled: pendingBusy, onChange: (event) => { setOffPeakDraft(event.target.checked); setNotice(''); setError(''); },
+						}),
+						h('span', null, dict.offPeakLabel)),
+					h('p', { className: 'asq-hint' }, dict.offPeakHint),
+					h('label', { className: 'asq-check' },
+						h('input', {
+							type: 'checkbox', checked: ideasDraft === null ? config.ideasEnabled !== false : ideasDraft,
+							disabled: pendingBusy, onChange: (event) => { setIdeasDraft(event.target.checked); setNotice(''); setError(''); },
+						}),
+						h('span', null, dict.ideasLabel)),
+					h('label', { className: 'asq-field', htmlFor: 'asq-ideas-per-day', style: { marginTop: 8, maxWidth: 320 } },
+						h('span', { className: 'asq-label' }, dict.ideasPerDayLabel),
+						h('input', {
+							id: 'asq-ideas-per-day', className: 'asq-input', type: 'number', min: 0, max: 10, step: 1,
+							value: ideasPerDayDraft === null ? (config.maxIdeasPerProjectPerDay ?? 2) : ideasPerDayDraft,
+							disabled: pendingBusy,
+							onChange: (event) => { setIdeasPerDayDraft(event.target.value); setNotice(''); setError(''); },
+						})),
+					h('p', { className: 'asq-hint' }, dict.ideasHint),
+					h('div', { className: 'asq-row' },
 						h('button', {
 							type: 'button', className: 'asq-button', disabled: pendingBusy,
 							onClick: () => {
-								const raw = intervalDraft === null ? config.analyzeEveryMinutes : intervalDraft;
-								const minutes = Number(raw);
-								if (String(raw).trim() === '' || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+								const rawQuiet = quietDraft === null ? (config.analysisQuietMinutes ?? 120) : quietDraft;
+								const quietMinutes = Number(rawQuiet);
+								const rawIdeas = ideasPerDayDraft === null ? (config.maxIdeasPerProjectPerDay ?? 2) : ideasPerDayDraft;
+								const ideasPerDay = Number(rawIdeas);
+								if (String(rawQuiet).trim() === '' || !Number.isInteger(quietMinutes) || quietMinutes < 1 || quietMinutes > 1440) {
 									setNotice('');
 									setError(dict.intervalError);
 									return;
 								}
+								if (String(rawIdeas).trim() === '' || !Number.isInteger(ideasPerDay) || ideasPerDay < 0 || ideasPerDay > 10) {
+									setNotice('');
+									setError(dict.ideasError);
+									return;
+								}
 								void run('save', async () => {
-									const body = await api('/config', { method: 'POST', body: JSON.stringify({ autoSummarize: autoDraft === null ? config.autoSummarize !== false : autoDraft, analyzeEveryMinutes: minutes }) });
+									const body = await api('/config', { method: 'POST', body: JSON.stringify({
+										autoSummarize: autoDraft === null ? config.autoSummarize !== false : autoDraft,
+										analysisQuietMinutes: quietMinutes,
+										analysisOffPeakOnly: offPeakDraft === null ? config.analysisOffPeakOnly !== false : offPeakDraft,
+										ideasEnabled: ideasDraft === null ? config.ideasEnabled !== false : ideasDraft,
+										maxIdeasPerProjectPerDay: ideasPerDay,
+									}) });
 									setAutoDraft(body.config ? body.config.autoSummarize !== false : autoDraft);
-									setIntervalDraft(body.config ? body.config.analyzeEveryMinutes : intervalDraft);
+									setQuietDraft(body.config ? body.config.analysisQuietMinutes : quietDraft);
+									setOffPeakDraft(body.config ? body.config.analysisOffPeakOnly !== false : offPeakDraft);
+									setIdeasDraft(body.config ? body.config.ideasEnabled !== false : ideasDraft);
+									setIdeasPerDayDraft(body.config ? body.config.maxIdeasPerProjectPerDay : ideasPerDayDraft);
 									setNotice(dict.saved);
 									return body;
 								});
@@ -591,7 +658,7 @@ window.__ModuleLoader__.load({
 					h('div', { className: 'asq-row' },
 						h('button', { type: 'button', className: 'asq-button asq-button-primary', disabled: pendingBusy, onClick: () => void run('analyze', async () => {
 							const body = await api('/analyze', { method: 'POST', body: JSON.stringify({}) });
-							if (body.sessions === 0) setNotice(dict.analysisEmpty);
+							if ((body.sessions ?? 0) === 0 && (body.proposals ?? 0) === 0) setNotice(dict.analysisEmpty);
 							else setNotice(format(dict.analysisResult, { sessions: body.sessions ?? 0, entries: body.entries ?? 0, proposals: body.proposals ?? 0 }));
 							return body;
 						}) }, busy === 'analyze' ? dict.analyzing : dict.analyzeNow),
@@ -611,7 +678,10 @@ window.__ModuleLoader__.load({
 								setCodeDraft('');
 								setServerDraft(null);
 								setAutoDraft(null);
-								setIntervalDraft(null);
+								setQuietDraft(null);
+								setOffPeakDraft(null);
+								setIdeasDraft(null);
+								setIdeasPerDayDraft(null);
 								setLiveDraft(null);
 								setLiveMinutesDraft(null);
 								setQuestionsDraft(null);

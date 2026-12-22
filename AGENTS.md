@@ -12,8 +12,10 @@ This is the device-side plugin for the Asqie Proactive service. The Drupal API a
 - The contract has one unresolved edge: an approval that is invalid before `started` should be acknowledged `failed`, while the strict chain only shows `started → failed`. `_failCommandBeforeStart` tries `failed` directly; on `409 invalid_transition` it marks the command done locally with the reason and never applies it. Confirm with the backend before changing this.
 - Host services used directly (`sessionController`, `sessionQuery`, `llm`, `agentDefaultModel`, `agents`, `workspaceRegistry`, `workingDirectory`) must be declared in `export const inject`. `ctx.get()` on an undeclared name returns undefined. Tools are registered via `ctx.inject(['tools'])` and need `@deepseek-ai/dsh-tools` listed as an optional peer dependency (without it the dynamic import fails in the installed bundle; verified live).
 - Delivery uses `sessionController.prompt(..., mode:'queue')`. Correlate the matching `session/event` user/message by `data.source.rpcId === requestId`, then wait for `turn/end`. If the original session is gone (`session/not-found`), create a visible fallback chat `Asqie · <project>` and persist its id in `state.fallbackSessions`.
-- Live DSH API notes were verified against 0.3.0-rc.3: `sessionQuery.readSurface(id)` returns `{ events }`; only `user/message` with `data.source.kind === 'user'` and text blocks of `assistant/message` enter the summarizer prompt. Never log message content, tokens or auth headers.
-- The analysis model is asked for strict JSON, but parse tolerantly: markdown fences/prose, balanced objects (including braces inside strings), trailing commas, several candidate objects. On parse failure the service logs one bounded raw preview (first ~800 chars + finish kind + length) to the local `plugin.log` and retries once with at most 4 sessions and `maxTokens: 4096`. Cursors only advance for sessions included in the successful attempt. Do not send the raw preview anywhere.
+- Live DSH API notes were verified against 0.3.0-rc.3: `sessionQuery.readSurface(id)` returns `{ events }`; only `user/message` with `data.source.kind === 'user'` and text blocks of `assistant/message` enter the debrief prompt. Never log message content, tokens or auth headers.
+- Since 0.5.0 analysis is NOT a fixed-interval timer. `lib/analysis-schedule.js` holds the official DeepSeek off-peak rule (UTC; UI/daily cap in Europe/Minsk). Activity is tracked per project from `session/event` timestamps, root-session metadata and live running/queue state. A project is debriefed only after it is non-active and quiet for `analysisQuietMinutes` (default 120), with new fragments and an off-peak window when `analysisOffPeakOnly` (default true). `row.updatedAt` is only max(createdAt,lastPromptAt), so do not use it as the sole activity/idle signal. One pass handles at most one project.
+- Debrief and ideas are separate calls. The archivist returns `entries` + compact memory (`done/in_progress/planned/declined/observed`) and never proposals; ignore any proposals in its response. Idea generation uses memory/recent entries/prior feed proposals with statuses, followed by a strict reviewer (only boolean `keep:true` publishes). At most one idea per debrief and `maxIdeasPerProjectPerDay` (default 2) per project per Minsk calendar day. `asqie_submit_proposal` normally queues a local candidate; only explicit `deliver_now:true` bypasses the gate. The first migration suppresses ideas for pre-update activity.
+- All model stages are asked for strict JSON but parsed tolerantly: markdown fences/prose, balanced objects (including braces inside strings), trailing commas, several candidate objects. On a debrief parse failure the service logs one bounded raw preview (first ~800 chars + finish kind + length) to local `plugin.log` and retries once with at most 4 sessions and `maxTokens: 4096`. Cursors only advance for sessions included in the successful attempt. Idea/reviewer failures publish nothing and back off 15 minutes. Do not send any raw preview anywhere.
 
 ## Verify
 
@@ -30,14 +32,17 @@ Live check (when a DSH window and permission are available): install the folder 
 
 - `index.js` — apply(), service inject list, local HTTP routes `/api/asqie-proactive/*`, tool registration, `plugin.log`.
 - `lib/api.js` — HTTP client, `AsqieApiError` with status/code/retryAfterMs.
-- `lib/service.js` — pairing/config summary, heartbeat, outbox flush, inbox poll, ack state machine (`advanceCommand`), `_executeCommand`, `_validateApprove`, live-approval snapshots/waitings and the priority `advanceLiveCommand` path, analysis (`analyze`).
+- `lib/service.js` — pairing/config summary, heartbeat, outbox flush, inbox poll, ack state machine (`advanceCommand`), `_executeCommand`, `_validateApprove`, live-approval snapshots/waitings and the priority `advanceLiveCommand` path, project activity scheduler/debrief (`analyze`), idea gate (`_maybeRunIdeas`).
 - `lib/live-approvals.js` — deterministic preview/redaction/hash builder for `live_approval`; never touches the real arguments or the network.
 - `lib/user-questions.js` — normalization/limits/title and five-field hash for `user_question` plus answer-batch validation.
 - `lib/approval-events.js` — public Cordis wiring: `tools/pre-execute` snapshot (always `next()`), `tools/result` cleanup, prepended `approval/request` and `user-questions/request` pass-throughs.
 - `lib/runtime.js` — DSH adapter (sessions, model/permission presets, attachments, prompt recovery).
 - `lib/transcript.js` — pure visible-transcript normalizer.
 - `lib/remote-chats.js` — remote chats sync, capabilities, runs and the parallel `chat.*` queue.
-- `lib/activity.js` — message extraction and prompt builder/parser.
+- `lib/activity.js` — message extraction and archivist prompt builder/parser.
+- `lib/analysis-schedule.js` — pure DeepSeek off-peak/Minsk-day/config-bound helpers.
+- `lib/project-memory.js` — compact bounded memory normalization/formatting.
+- `lib/ideas.js` — idea generator/reviewer prompts, candidate/review parsing.
 - `lib/payloads.js` + `lib/canonical.js` + `lib/contract.js` + `lib/projects.js` — validation/hash/limits/project keys.
 - `lib/store.js`, `lib/token-store.js` — durable state and secret storage.
 - `lib/tools.js` — the six agent tools.

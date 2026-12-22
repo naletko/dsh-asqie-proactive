@@ -175,7 +175,7 @@ test('user question: create → phone answer → exact answers returned → comp
 	assert.equal(uq.tool_name, 'ask_user_question');
 	assert.equal(uq.title, '2 вопросов: Режим');
 	assert.equal(uq.project_title, 'demo');
-	assert.equal(uq.project_path, '/work/demo');
+	assert.equal(uq.project_path, path.resolve('/work/demo'));
 	assert.equal(uq.session_title, 'Настройка уведомлений');
 	assert.deepEqual(uq.questions, [
 		{ id: 'q1', question: 'Какой режим выбрать?', header: 'Режим', detail: null,
@@ -595,7 +595,7 @@ test('user question: snapshot matching picks the right call/session, supports wa
 	await waitQuestionReady(env, 1);
 	const id = [...env.server.userQuestions.values()][0].id;
 	const uq = env.server.getUserQuestion(id);
-	assert.equal(uq.project_path, '/work/b');
+	assert.equal(uq.project_path, path.resolve('/work/b'));
 	assert.equal(uq.project_title, 'b');
 	const answers = [{ id: 'q1', selected: ['Точный'] }, { id: 'q2', selected: [] }];
 	env.server.answerUserQuestion(id, { version: uq.version, content_hash: uq.content_hash, answers });
@@ -782,7 +782,7 @@ test('user question: wait.timed is supported inside the active signal and matche
 	await waitQuestionReady(env, 1);
 	const id = [...env.server.userQuestions.values()][0].id;
 	const rec = env.server.getUserQuestion(id);
-	assert.equal(rec.project_path, '/work/timed');
+	assert.equal(rec.project_path, path.resolve('/work/timed'));
 	assert.equal(rec.title, 'Ответить до таймаута?');
 	const answers = [{ id: 't1', selected: ['Да'] }];
 	assert.equal(env.server.answerUserQuestion(id, { version: rec.version, content_hash: rec.content_hash, answers }).status, 200);
@@ -809,7 +809,7 @@ test('user question: snapshot matching accepts the legacy tool spelling (multi_s
 	await waitQuestionReady(env, 1);
 	const id = [...env.server.userQuestions.values()][0].id;
 	const rec = env.server.getUserQuestion(id);
-	assert.equal(rec.project_path, '/work/raw');
+	assert.equal(rec.project_path, path.resolve('/work/raw'));
 	assert.equal(rec.questions[0].multiSelect, true);
 	assert.equal(rec.questions[0].detail, null);
 	const answers = [{ id: 'r1', selected: [] }];
