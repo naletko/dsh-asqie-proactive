@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-22
+
+- Migration fix found during live install verification: `mergeLoaded` now reads the persisted `analysis.engineVersion` before applying defaults. Previously the fresh-state default already looked like the new version, so an existing 0.4.x state got the new config but `ideaMinActivityAt` stayed 0 and the first post-upgrade debrief could still propose an old idea. The engine marker is now 3, so even a state already opened by the first 0.5.0 build is migrated once correctly; the migration boundary is persisted and not reset on later restarts.
+- Added `test/state-migration.test.mjs` (old 0.4.x shape, state touched by the first 0.5.0 build, fresh state) and included it in `npm test`. Version bumped per commit rule.
+
 ## 0.5.0 — 2026-12-22
 
 - Background analysis is no longer a global 15-minute timer. Activity is tracked per project from public session events, root-session metadata and live running/queue state; new chats, replies, tools and running turns all reset the project's quiet timer. Default quiet period: 120 minutes (config 1–1440, no fixed interval anymore).
@@ -8,7 +13,7 @@
 - New config: `analysisQuietMinutes` (default 120), `analysisOffPeakOnly` (default true), `ideasEnabled` (default true), `maxIdeasPerProjectPerDay` (default 2). Daily count is per project and Minsk calendar day; at most one idea per debrief. Legacy `analyzeEveryMinutes`/`maxProposalsPerAnalysis` are ignored. Manual Analyze now records a debrief immediately (even in active/peak time) and its ideas still wait for quiet and pass the daily cap/reviewer.
 - `asqie_submit_proposal` now queues a local candidate by default and never sends it straight to the feed. `deliver_now: true` keeps the old immediate public path for an explicit user request and still counts toward the project's daily ideas.
 - Existing installations migrating to the new state may still record debriefs for old work, but ideas are suppressed for activity that predates the update (no backlog burst). Unknown old parser defaults are sanitized. Settings UI/READMEs updated; version bumped so installs see the change.
-- New `lib/analysis-schedule.js`, `lib/project-memory.js`, `lib/ideas.js`; new tests `test/analysis-schedule.test.mjs`, `test/ideas.test.mjs`, `test/analysis-scheduler.test.mjs` cover quiet boundary, stale row timestamp vs finish event, peak-window deferral, per-project isolation/new-chat reset, two-per-day cap and next-day reset, agent candidate gate, immediate mode, completed/dismissed history, manual debrief deferral. Also fixed existing transcript/remote-chat/user-question test fixtures to be platform-neutral on Windows.
+- New `lib/analysis-schedule.js`, `lib/project-memory.js`, `lib/ideas.js`; new tests `test/analysis-schedule.test.mjs`, `test/ideas.test.mjs`, `test/analysis-scheduler.test.mjs`, `test/state-migration.test.mjs` cover quiet boundary, stale row timestamp vs finish event, peak-window deferral, per-project isolation/new-chat reset, two-per-day cap and next-day reset, agent candidate gate, immediate mode, completed/dismissed history, manual debrief deferral, and persisted-state migration (the persisted engine version is read before defaults are merged). Also fixed existing transcript/remote-chat/user-question test fixtures to be platform-neutral on Windows.
 
 ## 0.4.3 — 2026-12-20
 
